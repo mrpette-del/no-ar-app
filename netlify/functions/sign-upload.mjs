@@ -16,9 +16,11 @@ export default async (req) => {
     return fail("O servidor não tem as variáveis do Cloudinary configuradas.", 500);
   }
 
-  if (planInfo(await loadProfile(user.id)).id === "expired") {
-    return fail("A tua subscrição expirou. Renova para continuar.", 402);
-  }
+  const plan = planInfo(await loadProfile(user.id));
+  if (plan.id === "expired") return fail("A tua subscrição expirou. Renova para continuar.", 402);
+  // Cada ficheiro enviado gasta uma análise de IA, por isso quem já esgotou as análises não pode
+  // continuar a encher o armazenamento.
+  if (plan.used.ai >= plan.limits.ai) return fail("Chegaste ao limite de análises do teu plano.", 402);
 
   const folder = `no-ar/${user.id}`;
   const timestamp = Math.floor(Date.now() / 1000);

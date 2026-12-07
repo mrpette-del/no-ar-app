@@ -24,13 +24,13 @@ Sem ela, só tu e os testadores que adicionares conseguem ligar o Instagram.
 - Cada análise de IA e cada vídeo no Cloudinary custa dinheiro. Os limites estão em `netlify/lib/plans.mjs`
   (teste: 5 posts e 15 análises; Pro: 30 posts e 150 análises por mês). Confirma os custos reais antes de fixar o preço.
 - Cloudinary, Supabase, Netlify e Anthropic têm planos gratuitos limitados; com clientes a sério vais precisar de planos pagos.
-- Os ficheiros enviados ficam no Cloudinary mesmo depois de publicados. Falta uma limpeza automática.
+- Os ficheiros enviados ficam no Cloudinary mesmo depois de publicados. Falta uma limpeza automática dos posts já publicados.
 
 ## 4. Legal (RGPD)
 - `public/privacidade.html` e `public/termos.html` são **rascunhos**. Preenche os dados da empresa e pede
   revisão a um jurista antes de publicar. A Play Store e a Meta exigem a política.
 - A conta pode ser apagada pelo cliente em *Definições > Apagar a minha conta* (exigido pelas lojas).
-  Os ficheiros no Cloudinary ainda não são apagados junto com a conta.
+  Ao apagar a conta, a app também apaga a pasta do cliente no Cloudinary (melhor esforço).
 
 ## 5. Play Store
 - Conta de programador Google Play (pagamento único), ficha da loja, capturas de ecrã, classificação etária,

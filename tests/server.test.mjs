@@ -65,6 +65,12 @@ globalThis.fetch = async (url, init = {}) => {
     if (globalThis.anthropicFail) return ok({}, 500);
     return ok({ content: [{ type: "text", text: JSON.stringify({ nicho: "Motas", legenda: "Legenda de teste. Orçamento pelo WhatsApp.", hashtags: "#a #b", edicao: { brilho: 5, contraste: 10, saturacao: 8, estilo: "Cor realçada" } }) }] });
   }
+  if (url.host === "api.cloudinary.com") {
+    globalThis.cloudDeletes = (globalThis.cloudDeletes || []);
+    globalThis.cloudDeletes.push(url.pathname + url.search);
+    assert.match(init.headers.authorization, /^Basic /);
+    return ok({ deleted: {}, partial: false });
+  }
   if (url.host === "graph.facebook.com") return globalThis.graphHandler(url, init);
   throw new Error("fetch inesperado " + url.href);
 };
@@ -120,6 +126,9 @@ const profile = await load("functions/profile.mjs");
   const d = await body(await sign(req("/api/sign-upload", { method: "POST", token: "tokenA", body: {} })));
   assert.equal(d.folder, `no-ar/${A}`); assert.ok(!JSON.stringify(d).includes('"s"')); assert.equal(d.signature.length, 40);
   assert.equal((await sign(req("/api/sign-upload", { method: "POST", body: {} }))).status, 401);
+  db.profiles[0].ai_used = 15;
+  assert.equal((await sign(req("/api/sign-upload", { method: "POST", token: "tokenA", body: {} }))).status, 402, "sem análises restantes não há uploads");
+  db.profiles[0].ai_used = 0;
 }
 /* ---------- 5. analisar ---------- */
 const analyze = await load("functions/analyze.mjs");
@@ -287,5 +296,8 @@ const gok = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
   assert.equal((await del(req("/api/delete-account", { method: "POST", token: "tokenB", body: {} }))).status, 400);
   assert.equal((await del(req("/api/delete-account", { method: "POST", token: "tokenB", body: { confirm: "APAGAR" } }))).status, 200);
   assert.deepEqual(deleted, [B]);
+  assert.equal(globalThis.cloudDeletes.length, 2);
+  assert.ok(globalThis.cloudDeletes[0].includes(encodeURIComponent(`no-ar/${B}/`)) && globalThis.cloudDeletes[0].includes("/resources/image/upload"));
+  assert.ok(globalThis.cloudDeletes[1].includes("/resources/video/upload"));
 }
 console.log("TODOS OS TESTES MULTI-UTILIZADOR PASSARAM");
