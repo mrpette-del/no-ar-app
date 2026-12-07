@@ -1,0 +1,67 @@
+import { requireUser, readJson, json, fail, cleanText, normalizeHashtags } from "../lib/shared.mjs";
+import { loadProfile, planInfo } from "../lib/account.mjs";
+import { select, insert, rpc } from "../lib/db.mjs";
+import { nextSlot } from "../lib/slots.mjs";
+
+const TIPOS = ["Foto", "Vídeo"];
+const MIN_LEAD_MS = 10 * 60 * 1000;
+
+// Põe um post aprovado na fila: a app atribui-lhe o próximo horário livre e o publicador
+// (função agendada) publica-o no Instagram e no Facebook nessa altura.
+export default async (req) => {
+  if (req.method !== "POST") return fail("Método não permitido.", 405);
+  const { user, denied } = await requireUser(req);
+  if (denied) return denied;
+
+  const body = await readJson(req);
+  if (!body) return fail("Pedido inválido.");
+
+  const tipo = String(body.tipo || "");
+  if (!TIPOS.includes(tipo)) return fail('O tipo tem de ser "Foto" ou "Vídeo".');
+
+  // Só se publica o que está na pasta Cloudinary do próprio utilizador.
+  const url = String(body.url || "");
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME || "";
+  const expectedExt = tipo === "Foto" ? ".jpg" : ".mp4";
+  if (!cloud || !url.startsWith(`https://res.cloudinary.com/${cloud}/`) || !url.includes(`/no-ar/${user.id}/`) || !url.endsWith(expectedExt)) {
+    return fail(`O endereço tem de ser da tua pasta do Cloudinary e terminar em ${expectedExt}.`);
+  }
+
+  const legenda = cleanText(body.legenda, 1800);
+  if (!legenda) return fail("A legenda está vazia.");
+  const hashtags = normalizeHashtags(body.hashtags, 30);
+  if (legenda.length + hashtags.length + 2 > 2200) return fail("Legenda e hashtags passam o limite de 2200 caracteres.");
+
+  const profile = await loadProfile(user.id);
+  if (!profile) return fail("Perfil não encontrado.", 404);
+  const plan = planInfo(profile);
+  if (plan.id === "expired") return fail("A tua subscrição expirou. Renova para continuar.", 402);
+
+  const accounts = await select("social_accounts", `user_id=eq.${user.id}&select=needs_reconnect`);
+  if (!accounts.length) return fail("Liga primeiro a tua conta de Instagram nas Definições.", 409);
+  if (accounts[0].needs_reconnect) return fail("A ligação ao Instagram expirou. Volta a ligar a conta nas Definições.", 409);
+
+  const pending = await select("posts", `user_id=eq.${user.id}&status=in.(queued,processing)&order=publish_at.desc&limit=1&select=publish_at`);
+  const lastMs = pending.length ? Date.parse(pending[0].publish_at) : 0;
+  const after = Math.max(Date.now() + MIN_LEAD_MS, lastMs);
+  let publishAt;
+  try {
+    publishAt = nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone);
+  } catch (err) {
+    return fail(err.message);
+  }
+
+  const allowed = await rpc("consume_quota", { p_user: user.id, p_kind: "post", p_limit: plan.limits.posts });
+  if (!allowed) return fail("Chegaste ao limite de posts do teu plano.", 402);
+
+  try {
+    const [row] = await insert("posts", {
+      user_id: user.id, tipo, nicho: cleanText(body.nicho, 60), url, legenda, hashtags,
+      publish_at: new Date(publishAt).toISOString(),
+    });
+    return json({ ok: true, id: row.id, publishAt: row.publish_at });
+  } catch {
+    await rpc("refund_post", { p_user: user.id }).catch(() => {});
+    return fail("Não foi possível guardar o post.", 500);
+  }
+};

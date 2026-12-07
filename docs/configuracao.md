@@ -1,0 +1,35 @@
+# Configuração (uma vez)
+
+Faz pela ordem. Guarda as chaves num sítio seguro e nunca as coles no GitHub.
+
+## 1. Supabase (contas e fila)
+1. Cria um projeto em supabase.com.
+2. *SQL Editor > New query*: cola o conteúdo de `supabase/migrations/001_init.sql` e carrega em *Run*.
+3. *Authentication > URL Configuration*: em *Site URL* põe o endereço da app (ex.: `https://no-ar.netlify.app`).
+4. *Authentication > Providers > Email*: deixa a confirmação de email ligada.
+5. *Project Settings > API*: copia o *Project URL*, a chave *anon public* e a chave *service_role* (esta é secreta).
+
+## 2. Cloudinary
+Conta em cloudinary.com. Em *Settings > API Keys* copia *Cloud name*, *API Key* e *API Secret*.
+Se a app disser "O ficheiro editado não pôde ser gerado", vai a *Settings > Security* e desliga *Strict transformations*.
+
+## 3. Meta (Instagram e Facebook)
+1. developers.facebook.com > *Create App* (tipo *Business*).
+2. Adiciona o produto *Facebook Login* (ou *Facebook Login for Business*).
+3. Em *Valid OAuth Redirect URIs* põe: `https://O-TEU-ENDEREÇO/api/meta-callback`.
+4. Copia o *App ID* e o *App Secret* (*App settings > Basic*). Preenche também o link da política de
+   privacidade (`https://O-TEU-ENDEREÇO/privacidade.html`) e o de apagar dados.
+5. Enquanto a app está em modo *Development*, só funcionam contas que adicionares em *App roles*
+   (tu e testadores). Para outros clientes é preciso a revisão da Meta: ver `docs/lancamento.md`.
+
+Cada cliente precisa de uma conta de Instagram **profissional** (Empresa) ligada a uma **página de Facebook**.
+
+## 4. Netlify
+1. *Site configuration > Environment variables*: cria todas as variáveis de `.env.example`.
+   `APP_SECRET` é uma frase aleatória com 32+ caracteres.
+2. Faz *Deploy*. As funções agendadas (publicador) só correm na versão publicada, não em *deploy previews*.
+3. Abre a app, cria a tua conta e vai a *Definições > Ligar Instagram*.
+
+## Dar um plano pago a um cliente (até haver pagamentos automáticos)
+No Supabase, *Table editor > profiles*: muda `plan` para `pro` e põe `plan_expires_at` na data de fim.
+Quando passa a data, a conta fica "Expirado" sozinha. Limites em `netlify/lib/plans.mjs`.
