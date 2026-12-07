@@ -7,9 +7,10 @@ process.env.CLOUDINARY_CLOUD_NAME = "democloud";
 process.env.CLOUDINARY_API_KEY = "k"; process.env.CLOUDINARY_API_SECRET = "s";
 process.env.ANTHROPIC_API_KEY = "ak"; process.env.APP_URL = "https://app.test";
 process.env.META_APP_ID = "123"; process.env.META_APP_SECRET = "sec";
+process.env.TIKTOK_CLIENT_KEY = "tk"; process.env.TIKTOK_CLIENT_SECRET = "tsec";
 
 /* ---------- Supabase falso em memória ---------- */
-const db = { profiles: [], social_accounts: [], posts: [] };
+const db = { profiles: [], social_accounts: [], tiktok_accounts: [], posts: [] };
 const sessions = { tokenA: { id: "aaaaaaaa-0000-0000-0000-000000000001", email: "a@x.pt" }, tokenB: { id: "bbbbbbbb-0000-0000-0000-000000000002", email: "b@x.pt" } };
 const A = sessions.tokenA.id, B = sessions.tokenB.id;
 let idc = 0;
@@ -65,6 +66,9 @@ globalThis.fetch = async (url, init = {}) => {
     if (globalThis.anthropicFail) return ok({}, 500);
     return ok({ content: [{ type: "text", text: JSON.stringify({ nicho: "Motas", legenda: "Legenda de teste. Orçamento pelo WhatsApp.", hashtags: "#a #b", edicao: { brilho: 5, contraste: 10, saturacao: 8, estilo: "Cor realçada" } }) }] });
   }
+  if (url.host === "open.tiktokapis.com") return globalThis.tiktokHandler(url, init);
+  if (url.host === "upload.tiktok.test") return globalThis.tiktokUpload(url, init);
+  if (url.host === "res.cloudinary.com") return new Response(new Uint8Array(2048), { status: 200 });
   if (url.host === "api.cloudinary.com") {
     globalThis.cloudDeletes = (globalThis.cloudDeletes || []);
     globalThis.cloudDeletes.push(url.pathname + url.search);
@@ -111,12 +115,15 @@ const profile = await load("functions/profile.mjs");
   assert.equal((await profile(req("/api/profile"))).status, 401);
   assert.equal((await profile(req("/api/profile", { token: "mau" }))).status, 401);
   const r = await profile(req("/api/profile", { token: "tokenA" })); assert.equal(r.status, 200);
-  const d = await body(r); assert.equal(d.plan.id, "trial"); assert.equal(d.connection.connected, false);
+  const d = await body(r); assert.equal(d.plan.id, "trial"); assert.equal(d.connections.instagram.connected, false); assert.equal(d.connections.tiktok.connected, false); assert.deepEqual(d.profile.networks, { instagram: true, facebook: true, tiktok: false });
   const put = await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { business: { nome: "Declac", nichos: ["Motas", ""], maxFrases: 99 }, publishDays: [4, 2, 2, 9], publishHour: 30 } }));
   const pd = await body(put); assert.deepEqual(pd.profile.publishDays, [2, 4]); assert.equal(pd.profile.publishHour, 23);
   assert.deepEqual(pd.profile.business.nichos, ["Motas"]); assert.equal(pd.profile.business.maxFrases, 8);
   await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { publishHour: 11, publishDays: [2, 4, 6] } }));
   assert.equal((await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { publishDays: [] } }))).status, 400);
+  const nets = await body(await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { networks: { instagram: 1, tiktok: true, lixo: true } } })));
+  assert.deepEqual(nets.profile.networks, { instagram: true, facebook: false, tiktok: true });
+  await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { networks: { instagram: true, facebook: true, tiktok: false } } }));
   // B não vê o perfil de A
   assert.equal((await body(await profile(req("/api/profile", { token: "tokenB" })))).profile.business.nome, undefined);
 }
@@ -156,6 +163,7 @@ const mk = (token, o = {}) => enqueue(req("/api/enqueue", { method: "POST", toke
   assert.equal((await mk("tokenA", { tipo: "Vídeo" })).status, 400); // extensão errada
   assert.equal((await mk("tokenA", { legenda: "  " })).status, 400);
   const r1 = await body(await mk("tokenA")); const r2 = await body(await mk("tokenA"));
+  assert.deepEqual(r1.networks, ["instagram", "facebook"]);
   assert.ok(Date.parse(r2.publishAt) > Date.parse(r1.publishAt), "segundo post fica num horário posterior");
   const dow = new Date(r1.publishAt).getUTCDay(); assert.ok([2, 4, 6].includes(dow));
   assert.equal(db.profiles[0].posts_used, 2);
@@ -185,81 +193,155 @@ const noSleep = () => Promise.resolve();
 const graphLog = [];
 function setGraph(h) { globalThis.graphHandler = async (url, init) => { graphLog.push(`${init?.method || "GET"} ${url.pathname}`); return h(url, init); }; }
 const gok = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
+const past = () => new Date(Date.now() - 60000).toISOString();
+const mkpost = (id, tipo, networks, extra = {}) => ({ id, user_id: A, tipo, url: tipo === "Foto" ? finalA : finalA.replace(".jpg", ".mp4"), legenda: "L", hashtags: "#h", publish_at: past(), status: "queued", attempts: 0, networks, results: {}, ...extra });
+const igOk = (cid = "C1", mid = "M1") => (url) => {
+  if (url.pathname.endsWith("/IG1/media")) return gok({ id: cid });
+  if (url.pathname.endsWith(`/${cid}`)) return gok({ status_code: "FINISHED" });
+  if (url.pathname.endsWith("/IG1/media_publish")) return gok({ id: mid });
+  if (url.pathname.endsWith("/P1/photos")) return gok({ id: "F1" });
+  if (url.pathname.endsWith("/P1/videos")) return gok({ id: "F2" });
+  throw new Error("graph inesperado " + url.pathname);
+};
+const tick = () => runDue({ sleep: noSleep });
+const expectSummary = (s, e) => assert.deepEqual(s, { ...{ started: 0, published: 0, failed: 0 }, ...e });
 {
-  // foto: container, FINISHED, publish, facebook
-  db.posts.length = 0;
-  const past = new Date(Date.now() - 60000).toISOString();
-  db.posts.push({ id: "p1", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "#h", publish_at: past, status: "queued", attempts: 0 });
-  setGraph((url, init) => {
-    if (url.pathname.endsWith("/IG1/media")) { assert.ok(String(init.body).includes("image_url")); assert.ok(String(init.body).includes("PAGE-TOKEN")); return gok({ id: "C1" }); }
-    if (url.pathname.endsWith("/C1")) return gok({ status_code: "FINISHED" });
-    if (url.pathname.endsWith("/IG1/media_publish")) return gok({ id: "M1" });
-    if (url.pathname.endsWith("/P1/photos")) return gok({ id: "F1" });
-    throw new Error("graph inesperado " + url.pathname);
-  });
-  const s = await runDue({ sleep: noSleep });
-  assert.deepEqual(s, { started: 1, published: 1, failed: 0 });
-  assert.equal(db.posts[0].status, "published"); assert.equal(db.posts[0].ig_media_id, "M1"); assert.equal(db.posts[0].fb_post_id, "F1");
-  // não republica
-  assert.deepEqual(await runDue({ sleep: noSleep }), { started: 0, published: 0, failed: 0 });
+  // foto: Instagram e Facebook
+  db.posts.length = 0; db.posts.push(mkpost("p1", "Foto", ["instagram", "facebook"]));
+  setGraph((url, init) => { if (url.pathname.endsWith("/IG1/media")) { assert.ok(String(init.body).includes("image_url") && String(init.body).includes("PAGE-TOKEN")); } return igOk()(url); });
+  expectSummary(await tick(), { started: 1, published: 1 });
+  assert.equal(db.posts[0].status, "published"); assert.equal(db.posts[0].results.instagram.id, "M1"); assert.equal(db.posts[0].results.facebook.id, "F1"); assert.ok(db.posts[0].published_at);
+  expectSummary(await tick(), {}); // não republica
 
-  // vídeo: duas fases (Reel demora a processar)
-  db.posts.length = 0; graphLog.length = 0;
-  db.posts.push({ id: "p2", user_id: A, tipo: "Vídeo", url: finalA.replace(".jpg", ".mp4"), legenda: "L", hashtags: "", publish_at: past, status: "queued", attempts: 0 });
+  // Reel: o Facebook sai logo, o Instagram fecha na execução seguinte
+  db.posts.length = 0; db.posts.push(mkpost("p2", "Vídeo", ["instagram", "facebook"]));
   let phase = "IN_PROGRESS";
   setGraph((url, init) => {
     if (url.pathname.endsWith("/IG1/media")) { const b = String(init.body); assert.ok(b.includes("REELS") && b.includes("share_to_feed=true")); return gok({ id: "C2" }); }
     if (url.pathname.endsWith("/C2")) return gok({ status_code: phase });
-    if (url.pathname.endsWith("/IG1/media_publish")) return gok({ id: "M2" });
-    if (url.pathname.endsWith("/P1/videos")) return gok({ id: "F2" });
-    throw new Error("graph inesperado " + url.pathname);
+    return igOk("C2", "M2")(url);
   });
-  assert.deepEqual(await runDue({ sleep: noSleep }), { started: 1, published: 0, failed: 0 });
-  assert.equal(db.posts[0].status, "processing");
-  phase = "FINISHED";
-  assert.deepEqual(await runDue({ sleep: noSleep }), { started: 0, published: 1, failed: 0 });
-  assert.equal(db.posts[0].status, "published");
+  expectSummary(await tick(), { started: 1 });
+  assert.equal(db.posts[0].status, "processing"); assert.equal(db.posts[0].results.facebook.state, "done"); assert.equal(db.posts[0].results.instagram.state, "processing");
+  phase = "FINISHED"; expectSummary(await tick(), { published: 1 });
+  assert.equal(db.posts[0].status, "published"); assert.equal(graphLog.filter((l) => l.endsWith("/P1/videos")).length, 1, "Facebook não repete");
 
   // Facebook falha mas Instagram sai
-  db.posts.length = 0;
-  db.posts.push({ id: "p3", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "", publish_at: past, status: "queued", attempts: 0 });
-  setGraph((url) => {
-    if (url.pathname.endsWith("/IG1/media")) return gok({ id: "C3" });
-    if (url.pathname.endsWith("/C3")) return gok({ status_code: "FINISHED" });
-    if (url.pathname.endsWith("/IG1/media_publish")) return gok({ id: "M3" });
-    return gok({ error: { message: "sem permissão", code: 200 } }, 400);
-  });
-  await runDue({ sleep: noSleep });
-  assert.equal(db.posts[0].status, "published"); assert.match(db.posts[0].error, /Facebook falhou/);
+  db.posts.length = 0; db.posts.push(mkpost("p3", "Foto", ["instagram", "facebook"]));
+  setGraph((url) => url.pathname.endsWith("/P1/photos") ? gok({ error: { message: "sem permissão", code: 200 } }, 400) : igOk("C3", "M3")(url));
+  await tick(); await tick(); await tick();
+  assert.equal(db.posts[0].status, "published"); assert.match(db.posts[0].error, /Facebook: sem permissão/); assert.equal(db.posts[0].results.instagram.state, "done");
 
-  // erro temporário → volta à fila; ao fim de 3 tentativas falha e devolve a quota
-  db.posts.length = 0; db.profiles[0].posts_used = 3;
-  db.posts.push({ id: "p4", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "", publish_at: past, status: "queued", attempts: 0 });
+  // erro temporário em tudo: repete 3 vezes, falha e devolve a quota
+  db.posts.length = 0; db.profiles[0].posts_used = 3; db.posts.push(mkpost("p4", "Foto", ["instagram", "facebook"]));
   setGraph(() => gok({ error: { message: "erro temporário", code: 2 } }, 500));
-  await runDue({ sleep: noSleep });
-  assert.equal(db.posts[0].status, "queued"); assert.ok(Date.parse(db.posts[0].publish_at) > Date.now() + 25 * 60000);
-  db.posts[0].publish_at = past; db.posts[0].attempts = 2;
-  await runDue({ sleep: noSleep });
+  await tick(); assert.equal(db.posts[0].status, "processing");
+  await tick(); assert.equal(db.posts[0].status, "processing");
+  expectSummary(await tick(), { failed: 1 });
   assert.equal(db.posts[0].status, "failed"); assert.equal(db.profiles[0].posts_used, 2);
 
-  // token expirado (190) → falha logo e pede nova ligação
-  db.posts.length = 0;
-  db.posts.push({ id: "p5", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "", publish_at: past, status: "queued", attempts: 0 });
+  // token da Meta expirado (190): falha logo e pede nova ligação
+  db.posts.length = 0; db.posts.push(mkpost("p5", "Foto", ["instagram", "facebook"]));
   setGraph(() => gok({ error: { message: "token inválido", code: 190 } }, 400));
-  await runDue({ sleep: noSleep });
+  await tick();
   assert.equal(db.posts[0].status, "failed"); assert.equal(db.social_accounts[0].needs_reconnect, true);
-  // com a conta marcada, novos posts falham sem chamar a Meta
-  db.posts.push({ id: "p6", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "", publish_at: past, status: "queued", attempts: 0 });
-  graphLog.length = 0; await runDue({ sleep: noSleep });
-  assert.equal(db.posts[1].status, "failed"); assert.equal(graphLog.length, 0);
+  db.posts.push(mkpost("p6", "Foto", ["instagram", "facebook"])); graphLog.length = 0; await tick();
+  assert.equal(db.posts[1].status, "failed"); assert.equal(graphLog.length, 0, "conta marcada: nem chama a Meta");
   db.social_accounts[0].needs_reconnect = false;
 
+  // só Facebook (página sem Instagram)
+  db.social_accounts[0].ig_user_id = null;
+  db.posts.length = 0; db.posts.push(mkpost("p7", "Foto", ["facebook"])); graphLog.length = 0;
+  setGraph(igOk()); expectSummary(await tick(), { started: 1, published: 1 });
+  assert.deepEqual(graphLog, ["POST /v23.0/P1/photos"]);
+  db.posts.length = 0; db.posts.push(mkpost("p7b", "Foto", ["instagram"])); expectSummary(await tick(), { started: 1, failed: 1 });
+  assert.match(db.posts[0].error, /Instagram não ligado/);
+  db.social_accounts[0].ig_user_id = "IG1";
+
+  // TikTok
+  const ttRow = (extra = {}) => ({ user_id: A, open_id: "OID", display_name: "decla", access_enc: sec.encrypt("TT-ACCESS"), refresh_enc: sec.encrypt("TT-REFRESH"), access_expires_at: new Date(Date.now() + 3600000).toISOString(), refresh_expires_at: new Date(Date.now() + 86400000 * 300).toISOString(), needs_reconnect: false, ...extra });
+  db.tiktok_accounts.push(ttRow());
+  const ttLog = []; let ttStatus = "PROCESSING_UPLOAD"; let ttOptions = ["SELF_ONLY"]; let uploaded;
+  globalThis.tiktokUpload = async (url, init) => { uploaded = init; return new Response("", { status: 201 }); };
+  globalThis.tiktokHandler = async (url, init) => {
+    ttLog.push(url.pathname);
+    const tk = String(init.headers?.authorization || "");
+    if (url.pathname === "/v2/post/publish/creator_info/query/") { assert.equal(tk, "Bearer TT-ACCESS"); return gok({ data: { privacy_level_options: ttOptions }, error: { code: "ok" } }); }
+    if (url.pathname === "/v2/post/publish/video/init/") {
+      const b = JSON.parse(init.body);
+      assert.equal(b.source_info.source, "FILE_UPLOAD"); assert.equal(b.source_info.video_size, 2048); assert.equal(b.source_info.total_chunk_count, 1);
+      assert.equal(b.post_info.privacy_level, ttOptions.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY");
+      assert.ok(b.post_info.title.includes("L") && b.post_info.title.includes("#h"));
+      return gok({ data: { publish_id: "v_pub_1", upload_url: "https://upload.tiktok.test/x" }, error: { code: "ok" } });
+    }
+    if (url.pathname === "/v2/post/publish/status/fetch/") return gok({ data: { status: ttStatus }, error: { code: "ok" } });
+    if (url.pathname === "/v2/oauth/token/") return globalThis.tiktokToken(init);
+    throw new Error("tiktok inesperado " + url.pathname);
+  };
+  db.posts.length = 0; db.posts.push(mkpost("t1", "Vídeo", ["tiktok"]));
+  expectSummary(await tick(), { started: 1 });
+  assert.equal(db.posts[0].results.tiktok.state, "processing");
+  assert.equal(uploaded.headers["content-range"], "bytes 0-2047/2048"); assert.equal(uploaded.headers["content-type"], "video/mp4");
+  ttStatus = "PUBLISH_COMPLETE"; expectSummary(await tick(), { published: 1 });
+  assert.equal(db.posts[0].status, "published"); assert.equal(db.posts[0].results.tiktok.id, "v_pub_1");
+
+  // se o TikTok deixar público, usa público
+  ttOptions = ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]; ttStatus = "PUBLISH_COMPLETE";
+  db.posts.length = 0; db.posts.push(mkpost("t1b", "Vídeo", ["tiktok"])); await tick(); await tick();
+  assert.equal(db.posts[0].status, "published"); ttOptions = ["SELF_ONLY"];
+
+  // foto no TikTok: ignorada (falha o post se for a única rede, publica se houver outra)
+  db.posts.length = 0; db.posts.push(mkpost("t2", "Foto", ["tiktok"]));
+  expectSummary(await tick(), { started: 1, failed: 1 }); assert.match(db.posts[0].error, /só aceita vídeos/);
+  db.posts.length = 0; db.posts.push(mkpost("t3", "Foto", ["instagram", "tiktok"])); setGraph(igOk("C9", "M9"));
+  expectSummary(await tick(), { started: 1, published: 1 }); assert.equal(db.posts[0].results.tiktok.state, "skipped"); assert.match(db.posts[0].error, /TikTok: O TikTok só aceita vídeos/);
+
+  // Instagram + TikTok: um falha, o outro sai
+  db.posts.length = 0; db.posts.push(mkpost("t4", "Vídeo", ["instagram", "tiktok"]));
+  ttStatus = "FAILED"; let ig = "IN_PROGRESS";
+  setGraph((url, init) => url.pathname.endsWith("/IG1/media") ? gok({ id: "C4" }) : url.pathname.endsWith("/C4") ? gok({ status_code: ig }) : igOk("C4", "M4")(url));
+  await tick(); ig = "FINISHED"; await tick();
+  assert.equal(db.posts[0].status, "published"); assert.equal(db.posts[0].results.instagram.state, "done"); assert.equal(db.posts[0].results.tiktok.state, "failed");
+
+  // token do TikTok expirado: renova e guarda cifrado
+  ttStatus = "PUBLISH_COMPLETE";
+  db.tiktok_accounts[0] = ttRow({ access_expires_at: new Date(Date.now() - 1000).toISOString() });
+  globalThis.tiktokToken = async (init) => { const f = new URLSearchParams(init.body); assert.equal(f.get("grant_type"), "refresh_token"); assert.equal(f.get("refresh_token"), "TT-REFRESH"); return gok({ access_token: "TT-ACCESS", refresh_token: "TT-REFRESH2", expires_in: 86400, refresh_expires_in: 31536000 }); };
+  db.posts.length = 0; db.posts.push(mkpost("t5", "Vídeo", ["tiktok"])); await tick(); await tick();
+  assert.equal(db.posts[0].status, "published"); assert.equal(sec.decrypt(db.tiktok_accounts[0].refresh_enc), "TT-REFRESH2");
+  assert.ok(Date.parse(db.tiktok_accounts[0].access_expires_at) > Date.now() + 80000000);
+
+  // renovação recusada: pede nova ligação
+  db.tiktok_accounts[0] = ttRow({ access_expires_at: new Date(Date.now() - 1000).toISOString() });
+  globalThis.tiktokToken = async () => gok({ error: "invalid_grant", error_description: "Refresh token is invalid" }, 400);
+  db.posts.length = 0; db.posts.push(mkpost("t6", "Vídeo", ["tiktok"])); await tick();
+  assert.equal(db.posts[0].status, "failed"); assert.equal(db.tiktok_accounts[0].needs_reconnect, true);
+  db.tiktok_accounts.length = 0;
+
   // posts futuros não saem
-  db.posts.length = 0;
-  db.posts.push({ id: "p7", user_id: A, tipo: "Foto", url: finalA, legenda: "L", hashtags: "", publish_at: new Date(Date.now() + 3600000).toISOString(), status: "queued", attempts: 0 });
-  assert.deepEqual(await runDue({ sleep: noSleep }), { started: 0, published: 0, failed: 0 });
+  db.posts.length = 0; db.posts.push(mkpost("p8", "Foto", ["instagram"], { publish_at: new Date(Date.now() + 3600000).toISOString() }));
+  expectSummary(await tick(), {});
 }
-/* ---------- 9. ligação à Meta ---------- */
+/* ---------- 9. enqueue com redes + ligações ---------- */
+{
+  // sem nenhuma rede utilizável
+  const saved = db.social_accounts.splice(0);
+  assert.equal((await mk("tokenA")).status, 409);
+  db.social_accounts.push(...saved);
+  // só Facebook ativo e TikTok ligado mas é foto
+  db.profiles[0].networks = { instagram: false, facebook: true, tiktok: true };
+  db.tiktok_accounts.push({ user_id: A, open_id: "O", display_name: "d", access_enc: sec.encrypt("x"), refresh_enc: sec.encrypt("y"), access_expires_at: new Date(Date.now() + 1e7).toISOString(), refresh_expires_at: new Date(Date.now() + 1e9).toISOString(), needs_reconnect: false });
+  db.profiles[0].posts_used = 0; db.posts.length = 0;
+  assert.deepEqual((await body(await mk("tokenA"))).networks, ["facebook"]);
+  assert.deepEqual((await body(await mk("tokenA", { tipo: "Vídeo", url: finalA.replace(".jpg", ".mp4") }))).networks, ["facebook", "tiktok"]);
+  db.tiktok_accounts[0].needs_reconnect = true;
+  assert.deepEqual((await body(await mk("tokenA", { tipo: "Vídeo", url: finalA.replace(".jpg", ".mp4") }))).networks, ["facebook"]);
+  db.tiktok_accounts.length = 0; db.profiles[0].networks = { instagram: true, facebook: true, tiktok: false };
+  // perfil devolve as ligações
+  const snap = await body(await profile(req("/api/profile", { token: "tokenA" })));
+  assert.equal(snap.connections.instagram.username, "declac.pt"); assert.equal(snap.connections.facebook.pageName, "Declac");
+}
+/* ---------- 10. ligação à Meta e ao TikTok ---------- */
 {
   const connect = await load("functions/meta-connect.mjs");
   const d = await body(await connect(req("/api/meta-connect", { method: "POST", token: "tokenA", body: {} })));
@@ -272,25 +354,53 @@ const gok = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
   const go = (qs) => cb(new Request(`https://app.test/api/meta-callback?${qs}`));
   assert.equal((await go("code=1&state=lixo")).headers.get("location"), "https://app.test/?meta=sessao");
   assert.equal((await go("error=access_denied")).headers.get("location"), "https://app.test/?meta=cancelado");
-  const state = sec.signState(B);
   setGraph((url) => {
     if (url.pathname.endsWith("/oauth/access_token")) return gok({ access_token: url.searchParams.get("grant_type") ? "LONG" : "SHORT" });
     if (url.pathname.endsWith("/me/accounts")) return gok({ data: [{ id: "PX", name: "Sem IG", access_token: "t0" }, { id: "P9", name: "Loja B", access_token: "PT9", instagram_business_account: { id: "IG9", username: "lojab" } }] });
     throw new Error("graph " + url.pathname);
   });
-  assert.equal((await go(`code=abc&state=${state}`)).headers.get("location"), "https://app.test/?meta=ok");
+  assert.equal((await go(`code=abc&state=${sec.signState(B)}`)).headers.get("location"), "https://app.test/?meta=ok");
   const acc = db.social_accounts.find((x) => x.user_id === B);
   assert.equal(acc.ig_user_id, "IG9"); assert.notEqual(acc.token_enc, "PT9"); assert.equal(sec.decrypt(acc.token_enc), "PT9");
-  setGraph(() => gok({ data: [{ id: "PX", name: "x", access_token: "t" }] }));
-  const s2 = sec.signState(A);
-  setGraph((url) => url.pathname.endsWith("/me/accounts") ? gok({ data: [{ id: "PX", name: "x", access_token: "t" }] }) : gok({ access_token: "T" }));
-  assert.equal((await go(`code=abc&state=${s2}`)).headers.get("location"), "https://app.test/?meta=sem-instagram");
-
+  // só uma página de Facebook, sem Instagram: liga na mesma
+  setGraph((url) => url.pathname.endsWith("/me/accounts") ? gok({ data: [{ id: "PX", name: "Só FB", access_token: "tX" }] }) : gok({ access_token: "T" }));
+  assert.equal((await go(`code=abc&state=${sec.signState(B)}`)).headers.get("location"), "https://app.test/?meta=ok");
+  const only = db.social_accounts.find((x) => x.user_id === B);
+  assert.equal(only.fb_page_id, "PX"); assert.equal(only.ig_user_id, null);
+  // sem páginas
+  setGraph((url) => url.pathname.endsWith("/me/accounts") ? gok({ data: [] }) : gok({ access_token: "T" }));
+  assert.equal((await go(`code=abc&state=${sec.signState(B)}`)).headers.get("location"), "https://app.test/?meta=sem-pagina");
   const dis = await load("functions/meta-disconnect.mjs");
   assert.equal((await dis(req("/api/meta-disconnect", { method: "POST", token: "tokenB", body: {} }))).status, 200);
   assert.ok(!db.social_accounts.some((x) => x.user_id === B));
+
+  // TikTok
+  const tconnect = await load("functions/tiktok-connect.mjs");
+  const td = await body(await tconnect(req("/api/tiktok-connect", { method: "POST", token: "tokenB", body: {} })));
+  const tu = new URL(td.url); assert.equal(tu.host, "www.tiktok.com"); assert.equal(tu.searchParams.get("client_key"), "tk");
+  assert.equal(tu.searchParams.get("scope"), "user.info.basic,video.publish"); assert.equal(sec.verifyState(tu.searchParams.get("state")), B);
+  assert.equal(tu.searchParams.get("redirect_uri"), "https://app.test/api/tiktok-callback");
+  const tcb = await load("functions/tiktok-callback.mjs");
+  const tgo = (qs) => tcb(new Request(`https://app.test/api/tiktok-callback?${qs}`));
+  assert.equal((await tgo("code=1&state=lixo")).headers.get("location"), "https://app.test/?tiktok=sessao");
+  assert.equal((await tgo("error=access_denied")).headers.get("location"), "https://app.test/?tiktok=cancelado");
+  let scope = "user.info.basic,video.publish";
+  globalThis.tiktokToken = async (init) => { const f = new URLSearchParams(init.body); assert.equal(f.get("grant_type"), "authorization_code"); assert.equal(f.get("client_secret"), "tsec"); return gok({ access_token: "NEW-A", refresh_token: "NEW-R", expires_in: 86400, refresh_expires_in: 31536000, open_id: "OID9", scope }); };
+  globalThis.tiktokHandler = async (url, init) => url.pathname === "/v2/oauth/token/" ? globalThis.tiktokToken(init) : gok({ data: { user: { open_id: "OID9", display_name: "Loja B" } }, error: { code: "ok" } });
+  scope = "user.info.basic";
+  assert.equal((await tgo(`code=c&state=${sec.signState(B)}`)).headers.get("location"), "https://app.test/?tiktok=sem-permissao");
+  assert.equal(db.tiktok_accounts.length, 0);
+  scope = "user.info.basic,video.publish";
+  assert.equal((await tgo(`code=c&state=${sec.signState(B)}`)).headers.get("location"), "https://app.test/?tiktok=ok");
+  const row = db.tiktok_accounts.find((x) => x.user_id === B);
+  assert.equal(row.display_name, "Loja B"); assert.notEqual(row.access_enc, "NEW-A"); assert.equal(sec.decrypt(row.access_enc), "NEW-A"); assert.equal(sec.decrypt(row.refresh_enc), "NEW-R");
+  const snapB = await body(await profile(req("/api/profile", { token: "tokenB" })));
+  assert.equal(snapB.connections.tiktok.displayName, "Loja B"); assert.equal(snapB.connections.tiktok.connected, true);
+  const tdis = await load("functions/tiktok-disconnect.mjs");
+  assert.equal((await tdis(req("/api/tiktok-disconnect", { method: "POST", token: "tokenB", body: {} }))).status, 200);
+  assert.equal(db.tiktok_accounts.length, 0);
 }
-/* ---------- 10. apagar conta ---------- */
+/* ---------- 11. apagar conta ---------- */
 {
   const del = await load("functions/delete-account.mjs");
   assert.equal((await del(req("/api/delete-account", { method: "POST", token: "tokenB", body: {} }))).status, 400);

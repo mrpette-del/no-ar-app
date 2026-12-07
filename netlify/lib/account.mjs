@@ -23,6 +23,7 @@ export function publicProfile(profile) {
     publishDays: profile.publish_days,
     publishHour: profile.publish_hour,
     autoApprove: profile.auto_approve,
+    networks: { instagram: true, facebook: true, tiktok: false, ...(profile.networks || {}) },
     timezone: profile.timezone,
   };
 }

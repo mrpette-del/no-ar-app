@@ -18,15 +18,17 @@ function cleanBusiness(b = {}) {
 async function snapshot(user) {
   const profile = await loadProfile(user.id);
   if (!profile) return null;
-  const rows = await select("social_accounts", `user_id=eq.${user.id}&select=page_name,ig_username,needs_reconnect`);
-  const acc = rows[0];
+  const [meta] = await select("social_accounts", `user_id=eq.${user.id}&select=page_name,ig_user_id,ig_username,needs_reconnect`);
+  const [tt] = await select("tiktok_accounts", `user_id=eq.${user.id}&select=display_name,needs_reconnect`);
   return {
     email: user.email,
     profile: publicProfile(profile),
     plan: planInfo(profile),
-    connection: acc
-      ? { connected: true, igUsername: acc.ig_username, pageName: acc.page_name, needsReconnect: acc.needs_reconnect }
-      : { connected: false },
+    connections: {
+      facebook: meta ? { connected: true, pageName: meta.page_name, needsReconnect: meta.needs_reconnect } : { connected: false },
+      instagram: meta?.ig_user_id ? { connected: true, username: meta.ig_username, needsReconnect: meta.needs_reconnect } : { connected: false },
+      tiktok: tt ? { connected: true, displayName: tt.display_name, needsReconnect: tt.needs_reconnect } : { connected: false },
+    },
   };
 }
 
@@ -51,6 +53,11 @@ export default async (req) => {
     }
     if (body.publishHour !== undefined) fields.publish_hour = clamp(body.publishHour, 0, 23, 11);
     if (body.autoApprove !== undefined) fields.auto_approve = Boolean(body.autoApprove);
+    if (body.networks && typeof body.networks === "object") {
+      fields.networks = {
+        instagram: Boolean(body.networks.instagram), facebook: Boolean(body.networks.facebook), tiktok: Boolean(body.networks.tiktok),
+      };
+    }
     if (!Object.keys(fields).length) return fail("Nada para guardar.");
     await update("profiles", `user_id=eq.${user.id}`, fields);
     return json(await snapshot(user));

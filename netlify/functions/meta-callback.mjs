@@ -28,15 +28,17 @@ export default async (req) => {
     const pages = await graph("me/accounts", {
       params: { fields: "id,name,access_token,instagram_business_account{id,username}", limit: 100, access_token: long.access_token },
     });
-    const page = (pages.data || []).find((p) => p.instagram_business_account?.id && p.access_token);
-    if (!page) return back("sem-instagram");
+    // Prefere a página que tem Instagram ligado; aceita também uma página só de Facebook.
+    const usable = (pages.data || []).filter((p) => p.access_token);
+    const page = usable.find((p) => p.instagram_business_account?.id) || usable[0];
+    if (!page) return back("sem-pagina");
 
     await upsert("social_accounts", {
       user_id: userId,
       fb_page_id: page.id,
       page_name: page.name || "",
-      ig_user_id: page.instagram_business_account.id,
-      ig_username: page.instagram_business_account.username || "",
+      ig_user_id: page.instagram_business_account?.id || null,
+      ig_username: page.instagram_business_account?.username || "",
       token_enc: encrypt(page.access_token),
       needs_reconnect: false,
       connected_at: new Date().toISOString(),

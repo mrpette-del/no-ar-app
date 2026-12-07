@@ -1,114 +1,185 @@
 import { select, update, rpc } from "./db.mjs";
-import { decrypt } from "./secrets.mjs";
+import { decrypt, encrypt } from "./secrets.mjs";
 import { MetaError, createContainer, containerStatus, publishContainer, publishToFacebook } from "./meta.mjs";
+import { TikTokError, refreshTokens, startVideoPost, postStatus } from "./tiktok.mjs";
 
-const MAX_ATTEMPTS = 3;
+const MAX_TRIES = 3;
 const PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
-const RETRY_DELAY_MS = 30 * 60 * 1000;
 const BATCH = 5;
+const TERMINAL = ["done", "failed", "skipped"];
+const LABEL = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
-async function failFinal(post, message) {
-  await update("posts", `id=eq.${post.id}`, { status: "failed", error: message.slice(0, 300) });
-  await rpc("refund_post", { p_user: post.user_id }).catch(() => {});
+const captionOf = (post) => [post.legenda, post.hashtags].filter(Boolean).join("\n\n");
+
+// Cada rede avança sozinha por estados: pending -> processing -> done (ou failed / skipped).
+// Falhas passageiras repetem-se na execução seguinte, até MAX_TRIES vezes.
+function retry(st, message, keep = {}) {
+  const tries = (st.tries || 0) + 1;
+  if (tries >= MAX_TRIES) return { state: "failed", error: message, tries };
+  return { ...st, ...keep, tries, error: message };
 }
 
-async function retryOrFail(post, message, now) {
-  if (post.attempts >= MAX_ATTEMPTS) return failFinal(post, message);
-  await update("posts", `id=eq.${post.id}`, {
-    status: "queued", ig_container_id: null, error: message.slice(0, 300),
-    publish_at: new Date(now + RETRY_DELAY_MS).toISOString(),
-  });
-}
-
-async function loadAccount(userId) {
-  const rows = await select("social_accounts", `user_id=eq.${userId}`);
-  return rows[0] || null;
-}
-
-async function handleMetaError(post, account, err, now) {
-  if (err instanceof MetaError && err.code === 190) {
-    await update("social_accounts", `user_id=eq.${account.user_id}`, { needs_reconnect: true });
-    return failFinal(post, "A ligação ao Instagram expirou. Volta a ligar a conta nas Definições.");
-  }
-  return retryOrFail(post, err.message || "Erro ao publicar.", now);
-}
-
-// Fecha um post cujo contentor já está a ser processado pelo Instagram.
-async function advance(post, account, token, now) {
-  let status;
+async function stepFacebook(post, st, ctx) {
+  const meta = await ctx.meta();
+  if (!meta) return { state: "failed", error: "Facebook não ligado." };
   try {
-    status = await containerStatus(token, post.ig_container_id);
+    return { state: "done", id: await publishToFacebook(meta.account, meta.token, post) };
   } catch (err) {
-    return handleMetaError(post, account, err, now);
+    return metaFailure(st, err, ctx);
   }
-  if (status.code === "FINISHED") {
-    let mediaId;
-    try {
-      mediaId = await publishContainer(account, token, post.ig_container_id);
-    } catch (err) {
-      return handleMetaError(post, account, err, now);
-    }
-    let fbId = null;
-    let fbError = "";
-    try {
-      fbId = await publishToFacebook(account, token, post);
-    } catch (err) {
-      fbError = `Instagram publicado, Facebook falhou: ${err.message}`.slice(0, 300);
-    }
-    await update("posts", `id=eq.${post.id}`, {
-      status: "published", ig_media_id: mediaId, fb_post_id: fbId, error: fbError || null,
-      published_at: new Date(now).toISOString(),
-    });
-    return "published";
-  }
-  if (status.code === "ERROR" || status.code === "EXPIRED") {
-    return retryOrFail(post, `O Instagram recusou o ficheiro (${status.detail || status.code}).`, now);
-  }
-  if (post.started_at && now - Date.parse(post.started_at) > PROCESSING_TIMEOUT_MS) {
-    return retryOrFail(post, "O Instagram demorou demasiado a processar o ficheiro.", now);
-  }
-  return "waiting";
 }
 
-// Corre a cada poucos minutos: fecha os posts em processamento e arranca os que já chegaram à hora.
+async function stepInstagram(post, st, ctx, now) {
+  const meta = await ctx.meta();
+  if (!meta || !meta.account.ig_user_id) return { state: "failed", error: "Instagram não ligado." };
+  try {
+    if (st.state === "pending") {
+      const containerId = await createContainer(meta.account, meta.token, post);
+      st = { state: "processing", containerId, startedAt: now };
+      if (post.tipo !== "Foto") return st; // os Reels demoram: fecha-se na próxima execução
+      await ctx.sleep(3000);
+    }
+    const status = await containerStatus(meta.token, st.containerId);
+    if (status.code === "FINISHED") {
+      return { state: "done", id: await publishContainer(meta.account, meta.token, st.containerId) };
+    }
+    if (status.code === "ERROR" || status.code === "EXPIRED") {
+      return retry({ state: "pending", tries: st.tries }, `O Instagram recusou o ficheiro (${status.detail || status.code}).`);
+    }
+    if (now - (st.startedAt || now) > PROCESSING_TIMEOUT_MS) {
+      return retry({ state: "pending", tries: st.tries }, "O Instagram demorou demasiado a processar o ficheiro.");
+    }
+    return st;
+  } catch (err) {
+    return metaFailure(st, err, ctx);
+  }
+}
+
+function metaFailure(st, err, ctx) {
+  if (err instanceof MetaError && err.code === 190) {
+    ctx.reconnectMeta = true;
+    return { state: "failed", error: "A ligação à Meta expirou. Volta a ligar a conta nas Definições." };
+  }
+  return retry(st, err.message || "Erro ao publicar.");
+}
+
+async function stepTikTok(post, st, ctx, now) {
+  if (post.tipo !== "Vídeo") return { state: "skipped", error: "O TikTok só aceita vídeos nesta versão." };
+  const tt = await ctx.tiktok();
+  if (!tt) return { state: "failed", error: "TikTok não ligado." };
+  try {
+    if (st.state === "pending") {
+      const publishId = await startVideoPost(tt.token, post, captionOf(post));
+      return { state: "processing", publishId, startedAt: now };
+    }
+    const status = await postStatus(tt.token, st.publishId);
+    if (status.status === "PUBLISH_COMPLETE") return { state: "done", id: st.publishId };
+    if (status.status === "FAILED") return { state: "failed", error: `O TikTok recusou o vídeo (${status.reason || "sem motivo"}).` };
+    if (now - (st.startedAt || now) > PROCESSING_TIMEOUT_MS) return { state: "failed", error: "O TikTok demorou demasiado a processar o vídeo." };
+    return st;
+  } catch (err) {
+    if (err instanceof TikTokError && err.reconnect) {
+      ctx.reconnectTikTok = true;
+      return { state: "failed", error: "A ligação ao TikTok expirou. Volta a ligar a conta nas Definições." };
+    }
+    if (err instanceof TikTokError && ["too_big", "media"].includes(err.code)) return { state: "failed", error: err.message };
+    return retry(st, err.message || "Erro ao publicar no TikTok.");
+  }
+}
+
+const STEPS = { instagram: stepInstagram, facebook: stepFacebook, tiktok: stepTikTok };
+
+// Contexto de um utilizador: contas ligadas e tokens, carregados só se forem precisos.
+function makeContext(userId, now, sleep) {
+  const ctx = { sleep, reconnectMeta: false, reconnectTikTok: false };
+  let metaCache; let ttCache;
+  ctx.meta = async () => {
+    if (metaCache === undefined) {
+      const [account] = await select("social_accounts", `user_id=eq.${userId}`);
+      metaCache = account && !account.needs_reconnect ? { account, token: decrypt(account.token_enc) } : null;
+    }
+    return metaCache;
+  };
+  ctx.tiktok = async () => {
+    if (ttCache === undefined) {
+      const [row] = await select("tiktok_accounts", `user_id=eq.${userId}`);
+      if (!row || row.needs_reconnect) { ttCache = null; return ttCache; }
+      let token;
+      if (Date.parse(row.access_expires_at) > now + 60000) {
+        token = decrypt(row.access_enc);
+      } else {
+        try {
+          const fresh = await refreshTokens(decrypt(row.refresh_enc));
+          token = fresh.access_token;
+          await update("tiktok_accounts", `user_id=eq.${userId}`, {
+            access_enc: encrypt(fresh.access_token),
+            refresh_enc: encrypt(fresh.refresh_token || decrypt(row.refresh_enc)),
+            access_expires_at: new Date(now + fresh.expires_in * 1000).toISOString(),
+            refresh_expires_at: new Date(now + (fresh.refresh_expires_in || 0) * 1000).toISOString(),
+          });
+        } catch (err) {
+          if (err instanceof TikTokError && err.reconnect) ctx.reconnectTikTok = true;
+          ttCache = null;
+          return ttCache;
+        }
+      }
+      ttCache = { row, token };
+    }
+    return ttCache;
+  };
+  return ctx;
+}
+
+function summarize(networks, results) {
+  if (!networks.every((n) => TERMINAL.includes(results[n]?.state))) return null;
+  const done = networks.filter((n) => results[n].state === "done");
+  const problems = networks
+    .filter((n) => results[n].state !== "done" && results[n].error)
+    .map((n) => `${LABEL[n]}: ${results[n].error}`);
+  return { status: done.length ? "published" : "failed", error: problems.join(" | ") || null };
+}
+
+async function work(post, now, sleep, summary) {
+  const ctx = makeContext(post.user_id, now, sleep);
+  const networks = post.networks?.length ? post.networks : ["instagram", "facebook"];
+  const results = { ...(post.results || {}) };
+  for (const n of networks) {
+    const st = results[n] || { state: "pending" };
+    if (TERMINAL.includes(st.state)) { results[n] = st; continue; }
+    results[n] = await STEPS[n](post, st, ctx, now);
+  }
+  const fin = summarize(networks, results);
+  await update("posts", `id=eq.${post.id}`, {
+    results, status: fin ? fin.status : "processing", error: fin ? fin.error : null,
+    ...(fin?.status === "published" ? { published_at: new Date(now).toISOString() } : {}),
+  });
+  if (ctx.reconnectMeta) await update("social_accounts", `user_id=eq.${post.user_id}`, { needs_reconnect: true });
+  if (ctx.reconnectTikTok) await update("tiktok_accounts", `user_id=eq.${post.user_id}`, { needs_reconnect: true });
+  if (fin) {
+    if (fin.status === "published") summary.published++;
+    else {
+      summary.failed++;
+      await rpc("refund_post", { p_user: post.user_id }).catch(() => {});
+    }
+  }
+}
+
+// Corre a cada poucos minutos: avança os posts em curso e arranca os que já chegaram à hora.
 export async function runDue({ now = Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const summary = { started: 0, published: 0, failed: 0 };
 
   const processing = await select("posts", "status=eq.processing&order=started_at.asc&limit=10");
-  for (const post of processing) {
-    const account = await loadAccount(post.user_id);
-    if (!account) { await failFinal(post, "A conta de Instagram foi desligada."); summary.failed++; continue; }
-    if (!post.ig_container_id) { await retryOrFail(post, "Publicação interrompida, vai tentar outra vez.", now); continue; }
-    const token = decrypt(account.token_enc);
-    if ((await advance(post, account, token, now)) === "published") summary.published++;
-  }
+  for (const post of processing) await work(post, now, sleep, summary);
 
   const due = await select("posts", `status=eq.queued&publish_at=lte.${new Date(now).toISOString()}&order=publish_at.asc&limit=${BATCH}`);
   for (const post of due) {
     // Reserva o post: se outra execução o apanhou primeiro, a lista volta vazia.
     const claimed = await update("posts", `id=eq.${post.id}&status=eq.queued`, {
-      status: "processing", attempts: post.attempts + 1, started_at: new Date(now).toISOString(), error: null,
+      status: "processing", attempts: post.attempts + 1, started_at: new Date(now).toISOString(), error: null, results: {},
     });
     if (!claimed.length) continue;
-    const current = claimed[0];
-    const account = await loadAccount(current.user_id);
-    if (!account || account.needs_reconnect) {
-      await failFinal(current, "Instagram não ligado. Liga a conta nas Definições e volta a pôr o post na fila.");
-      summary.failed++;
-      continue;
-    }
-    const token = decrypt(account.token_enc);
-    try {
-      const containerId = await createContainer(account, token, current);
-      const saved = await update("posts", `id=eq.${current.id}`, { ig_container_id: containerId });
-      summary.started++;
-      if (current.tipo === "Foto") {
-        await sleep(3000);
-        if ((await advance({ ...current, ...saved[0] }, account, token, now)) === "published") summary.published++;
-      }
-    } catch (err) {
-      await handleMetaError(current, account, err, now);
-    }
+    summary.started++;
+    await work(claimed[0], now, sleep, summary);
   }
   return summary;
 }

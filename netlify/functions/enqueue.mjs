@@ -37,9 +37,22 @@ export default async (req) => {
   const plan = planInfo(profile);
   if (plan.id === "expired") return fail("A tua subscrição expirou. Renova para continuar.", 402);
 
-  const accounts = await select("social_accounts", `user_id=eq.${user.id}&select=needs_reconnect`);
-  if (!accounts.length) return fail("Liga primeiro a tua conta de Instagram nas Definições.", 409);
-  if (accounts[0].needs_reconnect) return fail("A ligação ao Instagram expirou. Volta a ligar a conta nas Definições.", 409);
+  // Redes escolhidas pelo cliente que estão realmente ligadas (o TikTok só aceita vídeos).
+  const [meta] = await select("social_accounts", `user_id=eq.${user.id}`);
+  const [tiktok] = await select("tiktok_accounts", `user_id=eq.${user.id}`);
+  const wanted = { instagram: true, facebook: true, tiktok: false, ...(profile.networks || {}) };
+  const available = {
+    instagram: Boolean(meta?.ig_user_id) && !meta?.needs_reconnect,
+    facebook: Boolean(meta?.fb_page_id) && !meta?.needs_reconnect,
+    tiktok: Boolean(tiktok) && !tiktok.needs_reconnect && tipo === "Vídeo",
+  };
+  const networks = Object.keys(available).filter((n) => wanted[n] && available[n]);
+  if (!networks.length) {
+    const expired = Boolean(meta?.needs_reconnect || tiktok?.needs_reconnect);
+    return fail(expired
+      ? "A ligação a uma das tuas redes expirou. Volta a ligá-la nas Definições."
+      : "Liga pelo menos uma rede (e deixa-a ativa) nas Definições antes de pôr posts na fila.", 409);
+  }
 
   const pending = await select("posts", `user_id=eq.${user.id}&status=in.(queued,processing)&order=publish_at.desc&limit=1&select=publish_at`);
   const lastMs = pending.length ? Date.parse(pending[0].publish_at) : 0;
@@ -57,9 +70,9 @@ export default async (req) => {
   try {
     const [row] = await insert("posts", {
       user_id: user.id, tipo, nicho: cleanText(body.nicho, 60), url, legenda, hashtags,
-      publish_at: new Date(publishAt).toISOString(),
+      publish_at: new Date(publishAt).toISOString(), networks,
     });
-    return json({ ok: true, id: row.id, publishAt: row.publish_at });
+    return json({ ok: true, id: row.id, publishAt: row.publish_at, networks });
   } catch {
     await rpc("refund_post", { p_user: user.id }).catch(() => {});
     return fail("Não foi possível guardar o post.", 500);

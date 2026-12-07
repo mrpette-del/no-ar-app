@@ -1,7 +1,7 @@
 import { requireUser, readJson, json, fail } from "../lib/shared.mjs";
 import { select, update, rpc } from "../lib/db.mjs";
 
-const FIELDS = "id,tipo,nicho,url,legenda,hashtags,publish_at,status,error,published_at";
+const FIELDS = "id,tipo,nicho,url,legenda,hashtags,publish_at,status,error,published_at,networks,results";
 
 // GET: lista os posts do utilizador. POST {id}: cancela um post que ainda não saiu.
 export default async (req) => {

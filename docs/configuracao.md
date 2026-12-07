@@ -33,3 +33,17 @@ Cada cliente precisa de uma conta de Instagram **profissional** (Empresa) ligada
 ## Dar um plano pago a um cliente (até haver pagamentos automáticos)
 No Supabase, *Table editor > profiles*: muda `plan` para `pro` e põe `plan_expires_at` na data de fim.
 Quando passa a data, a conta fica "Expirado" sozinha. Limites em `netlify/lib/plans.mjs`.
+
+## Facebook e TikTok
+
+**Facebook** publica na página ligada através do mesmo botão "Ligar com a Meta" (já não precisa de Instagram). Corre também a migração `supabase/migrations/002_networks.sql` depois da 001.
+
+**TikTok** (developers.tiktok.com):
+1. Cria uma app, adiciona os produtos *Login Kit* e *Content Posting API* (scope `video.publish`).
+2. Redirect URI: `https://<o-teu-site>/api/tiktok-callback`.
+3. No Netlify define `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET`.
+
+Limites do TikTok a ter em conta:
+- Só vídeos (a API de fotos exige um domínio verificado, que o Cloudinary não permite). Máximo 64 MB.
+- Enquanto a app não passar na auditoria do TikTok, os vídeos ficam **privados** (só o dono vê), com um máximo de 5 utilizadores por dia e contas privadas. Para publicar em público é preciso pedir a auditoria.
+- Vídeos grandes podem aproximar-se do limite de ~30 s das funções agendadas do Netlify; se falhar, o post fica marcado como falhado e a quota é devolvida.

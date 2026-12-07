@@ -20,12 +20,29 @@ const C = {
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MAX_PARALLEL = 2;
 const META_MESSAGES = {
-  ok: "Instagram ligado com sucesso.",
-  cancelado: "Cancelaste a ligação ao Instagram.",
+  ok: "Instagram e Facebook ligados com sucesso.",
+  cancelado: "Cancelaste a ligação ao Facebook/Instagram.",
   sessao: "A ligação expirou. Tenta outra vez.",
-  "sem-instagram": "Não encontrei nenhuma conta profissional de Instagram ligada a uma página do Facebook. Vê as instruções em Definições.",
-  erro: "Não foi possível ligar o Instagram. Tenta outra vez.",
+  "sem-pagina": "Não encontrei nenhuma página de Facebook na tua conta. Cria uma página (e liga-lhe o Instagram profissional) e tenta outra vez.",
+  erro: "Não foi possível ligar o Facebook/Instagram. Tenta outra vez.",
 };
+const TIKTOK_MESSAGES = {
+  ok: "TikTok ligado com sucesso.",
+  cancelado: "Cancelaste a ligação ao TikTok.",
+  sessao: "A ligação expirou. Tenta outra vez.",
+  "sem-permissao": "O TikTok não deu permissão para publicar vídeos. Volta a ligar e aceita tudo.",
+  erro: "Não foi possível ligar o TikTok. Tenta outra vez.",
+};
+const NETWORKS = [
+  { id: "instagram", label: "Instagram", note: "Fotos e vídeos (Reels). Precisa de conta profissional ligada a uma página de Facebook." },
+  { id: "facebook", label: "Facebook", note: "Fotos e vídeos na tua página." },
+  { id: "tiktok", label: "TikTok", note: "Só vídeos. Até o TikTok aprovar a app, os vídeos ficam privados (só tu os vês)." },
+];
+// Há pelo menos uma rede ligada, sem erro e com o interruptor ligado?
+const usableNetworks = (acc) => NETWORKS.filter((n) => {
+  const c = acc.connections[n.id];
+  return c.connected && !c.needsReconnect && acc.profile.networks[n.id];
+});
 
 const inputStyle = {
   width: "100%", background: "#17181B", border: "1px solid rgba(255,255,255,0.14)",
@@ -87,7 +104,7 @@ export default function AutoMode({ user }) {
 
   useEffect(() => {
     refresh().then((acc) => {
-      if (acc && (!acc.connection.connected || !acc.profile.business.nome)) setShowSettings(true);
+      if (acc && (!usableNetworks(acc).length || !acc.profile.business.nome)) setShowSettings(true);
     });
     const timer = setInterval(() => {
       callApi("/api/queue", null, "GET").then((q) => setPosts(q.posts || [])).catch(() => {});
@@ -99,9 +116,11 @@ export default function AutoMode({ user }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const meta = params.get("meta");
-    if (!meta) return;
-    setNotice(META_MESSAGES[meta] || META_MESSAGES.erro);
-    setShowSettings(meta !== "ok");
+    const tiktok = params.get("tiktok");
+    if (!meta && !tiktok) return;
+    const result = meta ? (META_MESSAGES[meta] || META_MESSAGES.erro) : (TIKTOK_MESSAGES[tiktok] || TIKTOK_MESSAGES.erro);
+    setNotice(result);
+    setShowSettings((meta || tiktok) !== "ok");
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
@@ -196,9 +215,9 @@ export default function AutoMode({ user }) {
       setNotice("Antes de começar, preenche o perfil do teu negócio.");
       return;
     }
-    if (!acc.connection.connected || acc.connection.needsReconnect) {
+    if (!usableNetworks(acc).length) {
       setShowSettings(true);
-      setNotice("Antes de começar, liga a tua conta de Instagram.");
+      setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
       return;
     }
     setNotice("");
@@ -252,7 +271,7 @@ export default function AutoMode({ user }) {
           {account && (
             <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>
               {account.plan.label} · {account.plan.used.posts}/{account.plan.limits.posts} posts · {account.plan.used.ai}/{account.plan.limits.ai} análises
-              {account.connection.connected && !account.connection.needsReconnect ? ` · @${account.connection.igUsername}` : ""}
+              {usableNetworks(account).length ? ` · ${usableNetworks(account).map((n) => n.label).join(", ")}` : ""}
             </p>
           )}
         </div>
@@ -381,6 +400,15 @@ function QueueCard({ post, onCancel }) {
         <div style={{ fontSize: 13, marginTop: 6, color: C.text, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>
           {post.legenda}
         </div>
+        {post.results && Object.keys(post.results).length > 0 && (
+          <div style={{ fontSize: 12, marginTop: 6, display: "flex", gap: 10, flexWrap: "wrap" }}>
+            {(post.networks || []).map((n) => {
+              const st = post.results[n]?.state;
+              const mark = st === "done" ? "✓" : st === "failed" ? "✗" : st === "skipped" ? "–" : "…";
+              return <span key={n} style={{ color: st === "done" ? C.green : st === "failed" ? "#FF8A65" : C.steel }}>{mark} {NETWORKS.find((x) => x.id === n)?.label}</span>;
+            })}
+          </div>
+        )}
         {post.error && <div style={{ color: "#FF8A65", fontSize: 12, marginTop: 6 }}>{post.error}</div>}
         {onCancel && post.status === "queued" && (
           <button type="button" style={{ ...ghostBtn, marginTop: 10 }} onClick={onCancel}><Trash2 size={14} /> Cancelar</button>
@@ -488,6 +516,7 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
     publishDays: account.profile.publishDays,
     publishHour: account.profile.publishHour,
     autoApprove: account.profile.autoApprove,
+    networks: account.profile.networks,
   }));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -495,16 +524,16 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
   const [confirmText, setConfirmText] = useState("");
   const set = (fields) => setDraft((d) => ({ ...d, ...fields }));
   const toggleDay = (d) => set({ publishDays: draft.publishDays.includes(d) ? draft.publishDays.filter((x) => x !== d) : [...draft.publishDays, d].sort() });
-  const conn = account.connection;
+  const conns = account.connections;
 
   const save = async () => {
     setSaving(true);
     setMessage("");
     try {
-      const { nichosText, publishDays, publishHour, autoApprove, ...business } = draft;
+      const { nichosText, publishDays, publishHour, autoApprove, networks, ...business } = draft;
       const snapshot = await callApi("/api/profile", {
         business: { ...business, nichos: nichosText.split(",").map((n) => n.trim()).filter(Boolean) },
-        publishDays, publishHour, autoApprove,
+        publishDays, publishHour, autoApprove, networks,
       }, "PUT");
       onSaved(snapshot);
       setMessage("Guardado.");
@@ -515,18 +544,18 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
     }
   };
 
-  const connect = async () => {
+  const connect = async (network) => {
     try {
-      const { url } = await callApi("/api/meta-connect", {});
+      const { url } = await callApi(network === "tiktok" ? "/api/tiktok-connect" : "/api/meta-connect", {});
       window.location.href = url;
     } catch (err) {
       setMessage(err.message);
     }
   };
 
-  const disconnect = async () => {
+  const disconnect = async (network) => {
     try {
-      await callApi("/api/meta-disconnect", {});
+      await callApi(network === "tiktok" ? "/api/tiktok-disconnect" : "/api/meta-disconnect", {});
       await onRefresh();
     } catch (err) {
       setMessage(err.message);
@@ -550,24 +579,42 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
         <button type="button" style={ghostBtn} onClick={onClose}><XIcon size={14} /> Fechar</button>
       </div>
 
-      <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: "20px 0 0" }}>Instagram e Facebook</h3>
-      {conn.connected && !conn.needsReconnect ? (
-        <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span style={{ color: C.green, fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>
-            <Instagram size={15} /> Ligado: @{conn.igUsername} (página {conn.pageName})
-          </span>
-          <button type="button" style={ghostBtn} onClick={disconnect}>Desligar</button>
-        </div>
-      ) : (
-        <>
-          <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>
-            {conn.needsReconnect
-              ? "A ligação expirou. Volta a ligar para continuar a publicar."
-              : "A app publica por ti. Precisas de uma conta de Instagram profissional (Empresa) ligada a uma página de Facebook."}
-          </p>
-          <button type="button" style={{ ...primaryBtn, marginTop: 10 }} onClick={connect}><Link2 size={15} /> Ligar Instagram</button>
-        </>
-      )}
+      <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: "20px 0 0" }}>Redes sociais</h3>
+      {NETWORKS.map((n) => {
+        const c = conns[n.id];
+        const ok = c.connected && !c.needsReconnect;
+        const who = n.id === "instagram" ? c.username && `@${c.username}` : n.id === "facebook" ? c.pageName : c.displayName;
+        const metaSide = n.id !== "tiktok";
+        return (
+          <div key={n.id} style={{ marginTop: 10, background: C.raised, borderRadius: 10, padding: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 14 }}>{n.label}</strong>
+              {ok ? (
+                <span style={{ color: C.green, fontSize: 13 }}>Ligado{who ? `: ${who}` : ""}</span>
+              ) : (
+                <span style={{ color: c.needsReconnect ? "#FF8A65" : C.steel, fontSize: 13 }}>{c.needsReconnect ? "Ligação expirou" : "Não ligado"}</span>
+              )}
+            </div>
+            <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>{n.note}</p>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+              {ok ? (
+                <>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                    <input type="checkbox" checked={draft.networks[n.id]} onChange={(e) => set({ networks: { ...draft.networks, [n.id]: e.target.checked } })} />
+                    Publicar aqui
+                  </label>
+                  <button type="button" style={ghostBtn} onClick={() => disconnect(n.id)}>Desligar{metaSide ? " Facebook e Instagram" : ""}</button>
+                </>
+              ) : (
+                <button type="button" style={primaryBtn} onClick={() => connect(n.id)}>
+                  <Link2 size={15} /> {metaSide ? "Ligar com a Meta" : "Ligar TikTok"}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <p style={{ color: C.steel, fontSize: 12, margin: "8px 0 0" }}>Não te esqueças de guardar para aplicar os interruptores.</p>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 26, gap: 8, flexWrap: "wrap" }}>
         <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: 0 }}>Perfil do negócio</h3>
@@ -646,7 +693,7 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
         ) : (
           <div>
             <p style={{ fontSize: 13, color: C.steel, margin: 0 }}>
-              Isto apaga a conta, o perfil, a fila e a ligação ao Instagram, e não se pode desfazer. Escreve APAGAR para confirmar.
+              Isto apaga a conta, o perfil, a fila e as ligações às redes, e não se pode desfazer. Escreve APAGAR para confirmar.
             </p>
             <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
               <input type="text" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} style={{ ...inputStyle, maxWidth: 160, marginTop: 0 }} />
