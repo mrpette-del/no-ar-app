@@ -1,0 +1,211 @@
+// Lógica do Modo Automático: upload para o Cloudinary, edição aplicada ao ficheiro final
+// e chamadas às funções do servidor (autenticadas com a sessão do utilizador).
+import { accessToken } from "./supabase.js";
+
+export const EMPTY_PROFILE = {
+  nome: "",
+  descricao: "",
+  tom: "direto e próximo",
+  nichos: [],
+  cta: "",
+  regras: "Não indicar preços nem prazos. Não nomear clientes.",
+  hashtagsBase: "",
+  maxFrases: 4,
+};
+
+// Exemplo para os novos utilizadores verem como preencher o perfil. Pode ser alterado à vontade.
+export const PROFILE_PRESETS = [
+  {
+    id: "exemplo",
+    label: "Ver exemplo",
+    profile: {
+      nome: "Oficina Exemplo",
+      descricao: "Oficina portuguesa de restauro de motas clássicas. Trabalhos de pintura, mecânica e acabamentos.",
+      tom: "direto e próximo, com um toque nostálgico",
+      nichos: ["Motas", "Clássicos"],
+      cta: "Pede orçamento por mensagem.",
+      regras: "Não indicar preços nem prazos. Não nomear clientes. Não inventar marca, modelo ou ano.",
+      hashtagsBase: "#restauro #motasclassicas #portugal",
+      maxFrases: 4,
+    },
+  },
+];
+
+function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* sem espaço ou modo privado: a app continua a funcionar sem guardar */
+  }
+}
+
+// Só os posts já editados e por aprovar sobrevivem a um refresh. Os aprovados vivem no servidor.
+// A chave inclui o utilizador para que dois utilizadores no mesmo telemóvel não vejam os posts um do outro.
+const itemsKey = (userId) => `noar.autopilot.items.v2.${userId}`;
+
+export function loadItems(userId) {
+  const items = readStorage(itemsKey(userId), []);
+  return Array.isArray(items) ? items.filter((i) => i.status === "ready") : [];
+}
+
+export function saveItems(userId, items) {
+  const keep = items.filter((i) => i.status === "ready").slice(0, 40);
+  writeStorage(itemsKey(userId), keep.map(({ file, ...rest }) => rest));
+}
+
+export function makeId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+// Aceita milissegundos ou texto ISO; mostra na hora do telemóvel.
+export function formatSlot(value) {
+  const d = new Date(value);
+  const dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${dias[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${pad(d.getHours())}h${pad(d.getMinutes())}`;
+}
+
+/* ---------- servidor ---------- */
+
+export async function callApi(path, body, method = "POST") {
+  const token = await accessToken();
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+  } catch {
+    throw new Error("Sem ligação ao servidor da app.");
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    /* resposta sem JSON */
+  }
+  if (!response.ok) {
+    const err = new Error(data?.error || `Erro do servidor (${response.status}).`);
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------- Cloudinary ---------- */
+
+const MAX_IMAGE_BYTES = 9 * 1024 * 1024; // o plano gratuito do Cloudinary aceita imagens até 10 MB
+
+async function shrinkImageIfNeeded(file) {
+  const resizable = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+  if (file.size <= MAX_IMAGE_BYTES || !resizable || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    return blob ? new File([blob], "foto.jpg", { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}
+
+export async function uploadToCloudinary(file, onProgress) {
+  const sign = await callApi("/api/sign-upload", {});
+  const toSend = file.type.startsWith("image/") ? await shrinkImageIfNeeded(file) : file;
+
+  const form = new FormData();
+  form.append("file", toSend);
+  form.append("api_key", sign.apiKey);
+  form.append("timestamp", String(sign.timestamp));
+  form.append("folder", sign.folder);
+  form.append("signature", sign.signature);
+
+  const result = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `https://api.cloudinary.com/v1_1/${sign.cloudName}/auto/upload`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onerror = () => reject(new Error("Falha na ligação durante o envio do ficheiro."));
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* sem JSON */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data?.public_id) resolve(data);
+      else reject(new Error(data?.error?.message || `O envio falhou (${xhr.status}).`));
+    };
+    xhr.send(form);
+  });
+
+  return {
+    cloudName: sign.cloudName,
+    publicId: result.public_id,
+    resourceType: result.resource_type === "video" ? "video" : "image",
+    duration: result.duration || 0,
+  };
+}
+
+// Formatos aceites pelas redes: foto 4:5 em JPG, vídeo (Reel) 9:16 em MP4 H.264.
+export const OUTPUT = {
+  image: { aspect: "4:5", width: 1080, ext: "jpg" },
+  video: { aspect: "9:16", width: 1080, ext: "mp4" },
+};
+
+function effectParts(edicao) {
+  const parts = [];
+  if (edicao?.brilho) parts.push(`e_brightness:${edicao.brilho}`);
+  if (edicao?.contraste) parts.push(`e_contrast:${edicao.contraste}`);
+  if (edicao?.saturacao) parts.push(`e_saturation:${edicao.saturacao}`);
+  return parts;
+}
+
+// URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
+export function finalUrl({ cloudName, publicId, resourceType }, edicao) {
+  const out = OUTPUT[resourceType];
+  const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
+  const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
+  const chain = [crop, ...effectParts(edicao), quality].join("/");
+  return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;
+}
+
+// Imagem pequena (foto, ou um fotograma do vídeo) que a IA analisa.
+export function analysisUrl({ cloudName, publicId, resourceType }) {
+  const frame = resourceType === "video" ? "so_1," : "";
+  return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${frame}c_limit,w_1000,q_auto,f_jpg/${publicId}.jpg`;
+}
+
+// O Cloudinary gera o ficheiro editado no primeiro pedido; os vídeos podem demorar.
+// Esperamos aqui para que o Instagram e o Facebook já o encontrem pronto.
+export async function waitForAsset(url, resourceType, { timeoutMs = 180000, intervalMs = 3000 } = {}) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const response = await fetch(url, { method: resourceType === "video" ? "HEAD" : "GET", cache: "no-store" });
+      if (response.ok) return true;
+      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
+        throw new Error(`O ficheiro editado não pôde ser gerado (${response.status}).`);
+      }
+    } catch (err) {
+      if (String(err.message).startsWith("O ficheiro editado")) throw err;
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error("O ficheiro editado demorou demasiado a ficar pronto.");
+}

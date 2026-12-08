@@ -1,4 +1,4 @@
-const CACHE_NAME = "no-ar-cache-v1";
+const CACHE_NAME = "no-ar-cache-v2";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -15,6 +15,9 @@ self.addEventListener("activate", (event) => {
 // Network-first, so updates to the app are picked up quickly.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Nunca guardar respostas da API (dados de cada utilizador) nem de outros sites.
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

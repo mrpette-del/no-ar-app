@@ -1,0 +1,141 @@
+import { requireUser, readJson, json, fail, clamp, cleanText, normalizeHashtags } from "../lib/shared.mjs";
+import { loadProfile, planInfo } from "../lib/account.mjs";
+import { rpc } from "../lib/db.mjs";
+
+const DEFAULT_MODEL = "claude-sonnet-5-5";
+
+function buildSystemPrompt(profile, mediaType) {
+  const niches = Array.isArray(profile.nichos) ? profile.nichos.filter(Boolean) : [];
+  const lines = [
+    `És o gestor de redes sociais de ${profile.nome || "um negócio português"}.`,
+    profile.descricao ? `Sobre o negócio: ${profile.descricao}` : "",
+    "Escreves em português de Portugal, em tom " + (profile.tom || "direto e próximo") + ", sem soar corporativo.",
+    niches.length
+      ? `Nichos do negócio: ${niches.join(", ")}. Escolhe o nicho que melhor descreve o conteúdo (exatamente um destes nomes) ou "" se nenhum servir.`
+      : 'O negócio não definiu nichos: devolve "" em "nicho".',
+    `Máximo ${clamp(profile.maxFrases, 1, 8, 4)} frases na legenda.`,
+    profile.cta ? `Termina a legenda com esta chamada para ação: ${profile.cta}` : "",
+    profile.regras ? `Regras do negócio: ${profile.regras}` : "",
+    "Regras fixas: nunca indiques preços nem prazos; nunca nomeies clientes; não inventes detalhes que não se vejam na imagem nem estejam descritos acima (marca, modelo, ano, material).",
+    mediaType === "video"
+      ? "A imagem recebida é um fotograma de um vídeo: escreve a legenda para o vídeo."
+      : "A imagem recebida é a fotografia a publicar.",
+    "",
+    "Edição: sugere ajustes SUAVES para melhorar a imagem sem a falsear (o trabalho tem de parecer real). Valores inteiros:",
+    "- brilho entre -15 e 15, contraste entre -10 e 25, saturacao entre -20 e 30. Usa 0 se a imagem já estiver boa.",
+    "- estilo: 2 a 4 palavras que resumem o ajuste (por exemplo \"Contraste e cor realçados\").",
+    "",
+    'Responde APENAS com JSON válido, sem markdown: {"nicho":"","legenda":"","hashtags":"","edicao":{"brilho":0,"contraste":0,"saturacao":0,"estilo":""}}',
+    profile.hashtagsBase
+      ? `As hashtags devem ser 8 a 10: junta às seguintes (se fizerem sentido) outras do nicho e de Portugal: ${profile.hashtagsBase}`
+      : "As hashtags devem ser 8 a 10, metade do nicho e metade de Portugal.",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+function extractJson(text) {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+export default async (req) => {
+  if (req.method !== "POST") return fail("Método não permitido.", 405);
+  const { user, denied } = await requireUser(req);
+  if (denied) return denied;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return fail("O servidor não tem ANTHROPIC_API_KEY configurada.", 500);
+
+  const body = await readJson(req);
+  if (!body) return fail("Pedido inválido.");
+
+  // A imagem tem de estar na pasta Cloudinary deste utilizador.
+  const imageUrl = String(body.imageUrl || "");
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME || "";
+  if (!cloud || !imageUrl.startsWith(`https://res.cloudinary.com/${cloud}/`) || !imageUrl.includes(`/no-ar/${user.id}/`)) {
+    return fail("A imagem tem de estar alojada na tua pasta do Cloudinary.");
+  }
+
+  const stored = await loadProfile(user.id);
+  const plan = planInfo(stored);
+  if (plan.id === "expired") return fail("A tua subscrição expirou. Renova para continuar.", 402);
+  const b = stored?.business || {};
+  if (!b.nome) return fail("Preenche o perfil do negócio nas Definições antes de gerar legendas.", 400);
+
+  const mediaType = body.mediaType === "video" ? "video" : "image";
+  const profile = {
+    nome: cleanText(b.nome, 120),
+    descricao: cleanText(b.descricao, 600),
+    tom: cleanText(b.tom, 120),
+    nichos: (Array.isArray(b.nichos) ? b.nichos : []).map((n) => cleanText(n, 60)).slice(0, 12),
+    cta: cleanText(b.cta, 200),
+    regras: cleanText(b.regras, 600),
+    hashtagsBase: cleanText(b.hashtagsBase, 300),
+    maxFrases: b.maxFrases,
+  };
+
+  const allowed = await rpc("consume_quota", { p_user: user.id, p_kind: "ai", p_limit: plan.limits.ai });
+  if (!allowed) return fail("Chegaste ao limite de análises do teu plano.", 402);
+  const refund = () => rpc("refund_ai", { p_user: user.id }).catch(() => {});
+
+  let apiResponse;
+  try {
+    apiResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
+        max_tokens: 900,
+        system: buildSystemPrompt(profile, mediaType),
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image", source: { type: "url", url: imageUrl } },
+              { type: "text", text: "Analisa a imagem e responde com o JSON pedido." },
+            ],
+          },
+        ],
+      }),
+    });
+  } catch {
+    await refund();
+    return fail("Não foi possível contactar a API da Anthropic.", 502);
+  }
+
+  if (!apiResponse.ok) {
+    await refund();
+    return fail(`A API da Anthropic respondeu com erro ${apiResponse.status}.`, 502);
+  }
+
+  const data = await apiResponse.json();
+  const text = (data.content || []).map((b) => (b.type === "text" ? b.text : "")).join("");
+  const parsed = extractJson(text);
+  if (!parsed || typeof parsed.legenda !== "string" || !parsed.legenda.trim()) {
+    await refund();
+    return fail("A IA não devolveu uma legenda utilizável. Tenta outra vez.", 502);
+  }
+
+  const nicho = profile.nichos.includes(parsed.nicho) ? parsed.nicho : "";
+  return json({
+    nicho,
+    legenda: cleanText(parsed.legenda, 1800),
+    hashtags: normalizeHashtags(parsed.hashtags),
+    edicao: {
+      brilho: clamp(parsed.edicao?.brilho, -15, 15),
+      contraste: clamp(parsed.edicao?.contraste, -10, 25),
+      saturacao: clamp(parsed.edicao?.saturacao, -20, 30),
+      estilo: cleanText(parsed.edicao?.estilo, 60) || "Sem alterações",
+    },
+  });
+};

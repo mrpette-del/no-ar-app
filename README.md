@@ -1,10 +1,39 @@
 # No Ar — do código à Play Store
 
-## Aviso sobre a geração de legendas com IA
-O botão "Gerar legendas com IA" só funciona dentro do Claude. Para funcionar numa
-app publicada, precisas de um pequeno servidor teu com a tua própria chave da API
-da Anthropic (docs em https://docs.claude.com). Sem isso, o resto da app funciona
-normalmente — só esse botão fica sem efeito.
+## Modo Automático (o que a app faz sozinha)
+
+Cada cliente cria a sua conta e só carrega fotografias e vídeos. A app:
+
+1. envia o ficheiro para o Cloudinary (pasta própria de cada utilizador);
+2. a IA (Claude) vê a imagem, escolhe uma edição suave, recorta para 4:5 (foto) ou 9:16 (vídeo) e escreve a legenda e as hashtags com o perfil do negócio;
+3. mostra o resultado para aprovação (ou segue logo, se o cliente ligar "Publicar sem pedir aprovação");
+4. guarda o post na fila e atribui-lhe o próximo dia livre do horário do cliente;
+5. uma função agendada (de 5 em 5 minutos) publica no Instagram (foto ou Reel) e na página de Facebook.
+
+Não há Make nem folhas de cálculo: tudo corre na própria app.
+
+### Como está montado
+
+| Peça | Para quê |
+|------|----------|
+| Netlify (site + funções) | A app, a API e o publicador agendado |
+| Supabase | Contas (login), perfis, fila de posts e quotas |
+| Cloudinary | Alojar e editar as fotos/vídeos |
+| Anthropic (Claude) | Analisar a imagem e escrever a legenda |
+| Meta Graph API | Publicar no Instagram e Facebook de cada cliente |
+
+Segurança: o browser só fala com o Supabase para o login. As tabelas estão fechadas (RLS sem políticas) e
+todo o resto passa pelas funções, que validam a sessão. Os tokens do Instagram ficam cifrados (AES-256-GCM)
+e cada utilizador só consegue usar a sua pasta do Cloudinary.
+
+### Pôr a funcionar
+
+Segue `docs/configuracao.md` (Supabase, Cloudinary, Meta, variáveis do Netlify).
+Para abrir a app a clientes e vendê-la, lê `docs/lancamento.md` (revisão da Meta, Play Store, preços e RGPD).
+
+### Testes
+
+`npm test` corre os testes do servidor com a base de dados, a Meta e a IA simuladas.
 
 ---
 

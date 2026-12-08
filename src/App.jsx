@@ -1,10 +1,12 @@
-import React, { useState, useRef, useCallback, useMemo } from "react";
+import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import {
   Upload, Music2, MessageSquareText, CalendarClock, Radio, ChevronRight, ChevronLeft,
   Check, Loader2, Image as ImageIcon, Video as VideoIcon, Play,
   Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Sparkles, Clock, RefreshCw,
   Instagram, SlidersHorizontal, RotateCw, Crop, Facebook, Youtube, Link2, X as XIcon
 } from "lucide-react";
+import AutoMode from "./AutoMode.jsx";
+import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
 /* ---------- design tokens ----------
   bg deep:    #17181B   (sala de controlo, tom suavizado)
@@ -154,10 +156,22 @@ function filterString(edit) {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(false);
-  const [users, setUsers] = useState([]);
-  const [accountsScreenDone, setAccountsScreenDone] = useState(false);
+  const [session, setSession] = useState(undefined); // undefined = a verificar, null = sem sessão
+  const [recovery, setRecovery] = useState(false);
+  const [accountsScreenDone, setAccountsScreenDone] = useState(true);
   const [connections, setConnections] = useState({});
+
+  useEffect(() => {
+    if (!supabase) { setSession(null); return undefined; }
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const [mode, setMode] = useState("auto"); // "auto" = Modo Automático, "manual" = passo a passo
 
   const [step, setStep] = useState(1);
   const [mediaFile, setMediaFile] = useState(null);
@@ -287,14 +301,20 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
     }, 1400);
   };
 
-  if (!authed) {
+  if (session === undefined && supabaseConfigured) {
     return (
-      <AuthScreen
-        users={users}
-        setUsers={setUsers}
-        onAuthenticated={() => setAuthed(true)}
-      />
+      <div style={{ background: "#17181B", color: "#8B92A0", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'IBM Plex Sans', sans-serif" }}>
+        A carregar…
+      </div>
     );
+  }
+
+  if (recovery && session) {
+    return <RecoveryScreen onDone={() => setRecovery(false)} />;
+  }
+
+  if (!session) {
+    return <AuthScreen />;
   }
 
   if (!accountsScreenDone) {
@@ -335,6 +355,8 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -351,6 +373,24 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
           <span className="noar-tagline" style={{ color: "#8B92A0", fontSize: 13, marginLeft: 6 }}>
             gestão de conteúdo para redes sociais
           </span>
+          <div style={{ display: "flex", gap: 6, marginLeft: 14 }}>
+            {[["auto", "Automático"], ["manual", "Manual"]].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMode(id)}
+                className="osw"
+                style={{
+                  padding: "5px 12px", borderRadius: 999, fontSize: 12, textTransform: "uppercase", cursor: "pointer",
+                  background: mode === id ? "#E8402A" : "transparent",
+                  color: mode === id ? "#0F1115" : "#8B92A0",
+                  border: mode === id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.16)",
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div style={{ fontSize: 12, color: "#8B92A0", display: "flex", alignItems: "center", gap: 14 }}>
           {published ? <span style={{ color: "#E8402A" }} className="osw">● NO AR</span> : "em estúdio"}
@@ -363,7 +403,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
           </button>
           <button
             type="button"
-            onClick={() => setAuthed(false)}
+            onClick={() => supabase.auth.signOut()}
             style={{ background: "none", border: "none", color: "#8B92A0", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
           >
             Terminar sessão
@@ -371,7 +411,10 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
         </div>
       </header>
 
-      {/* MAIN GRID */}
+      {mode === "auto" && <AutoMode key={session.user.id} user={session.user} />}
+
+      {/* MAIN GRID (modo manual) */}
+      {mode === "manual" && (
       <div
         style={{
           maxWidth: 1180, margin: "0 auto", padding: "28px 24px 80px",
@@ -446,6 +489,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
           <PhonePreview mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
         </div>
       </div>
+      )}
 
       <style>{`
         @media (max-width: 980px) {
@@ -1042,11 +1086,41 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
 }
 
 /* ================= AUTH SCREEN (login / registo / recuperar) =================
-   Nota: isto é apenas front-end, para teres o ecrã pronto a mostrar. Não há
-   nenhuma base de dados real por trás — os utilizadores ficam guardados só em
-   memória, enquanto a página estiver aberta. Para autenticação real (com
-   palavras-passe guardadas em segurança) é preciso ligar isto a um backend. */
-function AuthScreen({ users, setUsers, onAuthenticated }) {
+   Autenticação real com Supabase: as palavras-passe nunca passam pela app nem ficam guardadas
+   no código. O registo cria também o perfil e o teste gratuito (ver supabase/migrations). */
+function authMessage(error) {
+  const m = String(error?.message || "");
+  if (/invalid login/i.test(m)) return "Email ou palavra-passe incorretos.";
+  if (/already registered|already been registered/i.test(m)) return "Já existe uma conta com este email.";
+  if (/password should be at least|weak/i.test(m)) return "A palavra-passe é demasiado curta (mínimo 8 caracteres).";
+  if (/email not confirmed/i.test(m)) return "Confirma primeiro o teu email (verifica a caixa de entrada).";
+  if (/rate limit|too many/i.test(m)) return "Demasiadas tentativas. Espera um pouco e tenta outra vez.";
+  return "Não foi possível concluir. Tenta outra vez.";
+}
+
+function RecoveryScreen({ onDone }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const submit = async (e) => {
+    e.preventDefault();
+    if (password.length < 8) { setError("Mínimo 8 caracteres."); return; }
+    const { error: err } = await supabase.auth.updateUser({ password });
+    if (err) setError(authMessage(err)); else onDone();
+  };
+  return (
+    <div style={{ background: "#17181B", color: "#F1F0EC", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'IBM Plex Sans', sans-serif" }}>
+      <form onSubmit={submit} style={{ width: "100%", maxWidth: 380 }}>
+        <h1 style={{ fontSize: 22, margin: 0 }}>Nova palavra-passe</h1>
+        <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Pelo menos 8 caracteres"
+          style={{ width: "100%", background: "#1F2226", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, padding: "12px 14px", color: "#F1F0EC", fontSize: 14, marginTop: 16, boxSizing: "border-box" }} />
+        {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
+        <button type="submit" style={{ width: "100%", padding: 13, borderRadius: 8, border: "none", marginTop: 14, background: "#E8402A", color: "#17181B", fontWeight: 600, textTransform: "uppercase", cursor: "pointer" }}>Guardar</button>
+      </form>
+    </div>
+  );
+}
+
+function AuthScreen() {
   const [view, setView] = useState("login"); // "login" | "signup" | "forgot"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -1054,6 +1128,8 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const resetFields = () => {
     setPassword("");
@@ -1064,44 +1140,52 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
   const switchView = (v) => {
     setView(v);
     setError("");
+    setInfo("");
     setForgotSent(false);
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const match = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password);
-    if (!match) {
-      setError("Email ou palavra-passe incorretos.");
-      return;
-    }
-    onAuthenticated();
+    if (!supabase) { setError("A app ainda não está configurada (falta o Supabase)."); return; }
+    setBusy(true);
+    const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (err) setError(authMessage(err));
   };
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
+    if (!supabase) { setError("A app ainda não está configurada (falta o Supabase)."); return; }
     if (!name.trim() || !email.trim() || !password) {
       setError("Preenche todos os campos.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("A palavra-passe tem de ter pelo menos 8 caracteres.");
       return;
     }
     if (password !== confirm) {
       setError("As palavras-passe não coincidem.");
       return;
     }
-    if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
-      setError("Já existe uma conta com este email.");
-      return;
-    }
-    setUsers((prev) => [...prev, { name: name.trim(), email: email.trim(), password }]);
-    onAuthenticated();
+    setBusy(true);
+    const { data, error: err } = await supabase.auth.signUp({
+      email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo: window.location.origin },
+    });
+    setBusy(false);
+    if (err) { setError(authMessage(err)); return; }
+    // Com confirmação de email ligada no Supabase, não há sessão até o utilizador clicar no link.
+    if (!data.session) { setError(""); setInfo("Enviámos um email de confirmação. Abre o link e depois inicia sessão."); setView("login"); }
   };
 
-  const handleForgot = (e) => {
+  const handleForgot = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
       setError("Indica o teu email.");
       return;
     }
     setError("");
+    if (supabase) await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
     setForgotSent(true);
   };
 
@@ -1151,7 +1235,8 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
               </label>
               {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
-              <button type="submit" style={primaryBtnStyle}>Entrar</button>
+              {info && <div style={{ color: "#4CC38A", fontSize: 13, marginTop: 10 }}>{info}</div>}
+              <button type="submit" disabled={busy} style={primaryBtnStyle}>{busy ? "A entrar…" : "Entrar"}</button>
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16 }}>
                 <button type="button" style={linkBtnStyle} onClick={() => { resetFields(); switchView("forgot"); }}>
                   Esqueceste-te da password?
@@ -1162,6 +1247,9 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
                 <button type="button" style={{ ...linkBtnStyle, color: "#E8402A" }} onClick={() => { resetFields(); switchView("signup"); }}>
                   Criar conta
                 </button>
+              </div>
+              <div style={{ textAlign: "center", marginTop: 14, fontSize: 12, color: "#8B92A0" }}>
+                <a href="/privacidade.html" style={{ color: "#8B92A0" }}>Privacidade</a> · <a href="/termos.html" style={{ color: "#8B92A0" }}>Termos</a>
               </div>
             </form>
           )}
@@ -1182,7 +1270,7 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
                 <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} style={inputStyle} placeholder="••••••••" />
               </label>
               {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
-              <button type="submit" style={primaryBtnStyle}>Criar conta</button>
+              <button type="submit" disabled={busy} style={primaryBtnStyle}>Criar conta</button>
               <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#8B92A0" }}>
                 Já tens conta?{" "}
                 <button type="button" style={{ ...linkBtnStyle, color: "#E8402A" }} onClick={() => { resetFields(); switchView("login"); }}>
@@ -1204,7 +1292,7 @@ function AuthScreen({ users, setUsers, onAuthenticated }) {
                     <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} placeholder="tu@email.com" />
                   </label>
                   {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
-                  <button type="submit" style={primaryBtnStyle}>Enviar instruções</button>
+                  <button type="submit" disabled={busy} style={primaryBtnStyle}>Enviar instruções</button>
                 </>
               ) : (
                 <div style={{ textAlign: "center", padding: "10px 0" }}>
