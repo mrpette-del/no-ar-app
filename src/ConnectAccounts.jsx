@@ -20,6 +20,8 @@ const pill = { fontSize: 12, padding: "8px 16px", borderRadius: 20, cursor: "poi
 export default function ConnectAccounts({ account, onSaved, onRefresh, onContinue }) {
   const [networks, setNetworks] = useState(account.profile.networks);
   const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState("");
   const conns = account.connections;
   const usable = ["instagram", "facebook", "tiktok"].filter((n) => conns[n].connected && !conns[n].needsReconnect).length;
 
@@ -36,11 +38,18 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
   };
 
   const connect = async (id) => {
+    setErrors((e) => ({ ...e, [id]: "" }));
+    setBusy(id);
     try {
       const { url } = await callApi(id === "tiktok" ? "/api/tiktok-connect" : "/api/meta-connect", {});
-      window.location.href = url;
+      window.location.href = url; // segue para o login da rede social
     } catch (err) {
-      setMessage(err.message);
+      const notReady = /não tem a app/.test(err.message);
+      setErrors((e) => ({
+        ...e,
+        [id]: notReady ? "Esta rede ainda não está ativada neste servidor: falta criar a app de programador e configurar as chaves." : err.message,
+      }));
+      setBusy("");
     }
   };
 
@@ -96,11 +105,12 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
                     <button type="button" onClick={() => disconnect(p.id)} style={{ ...pill, background: "transparent", border: "1px solid rgba(255,255,255,0.18)", color: "#8B92A0" }}>Desligar</button>
                   ) : (
                     <button type="button" onClick={() => connect(p.id)} className="osw" style={{ ...pill, background: "#E8402A", border: "none", color: "#17181B", fontWeight: 600, textTransform: "uppercase" }}>
-                      {c?.needsReconnect ? "Religar" : "Ligar"}
+                      {busy === p.id ? "A abrir…" : c?.needsReconnect ? "Religar" : "Ligar"}
                     </button>
                   ))}
                 </div>
                 {!p.soon && <p style={{ color: "#8B92A0", fontSize: 12, margin: "10px 0 0" }}>{p.note}</p>}
+                {errors[p.id] && <p style={{ color: "#FF8A65", fontSize: 12, margin: "8px 0 0" }}>{errors[p.id]}</p>}
                 {ok && (
                   <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 10 }}>
                     <input type="checkbox" checked={networks[p.id]} onChange={(e) => toggle(p.id, e.target.checked)} />
