@@ -75,6 +75,7 @@ export default function AutoMode({ user }) {
   const [loadError, setLoadError] = useState("");
   const [items, setItems] = useState(() => loadItems(user.id));
   const [showSettings, setShowSettings] = useState(false);
+  const [showNetworks, setShowNetworks] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -104,7 +105,8 @@ export default function AutoMode({ user }) {
 
   useEffect(() => {
     refresh().then((acc) => {
-      if (acc && (!usableNetworks(acc).length || !acc.profile.business.nome)) setShowSettings(true);
+      if (acc && !usableNetworks(acc).length) setShowNetworks(true);
+      else if (acc && !acc.profile.business.nome) setShowSettings(true);
     });
     const timer = setInterval(() => {
       callApi("/api/queue", null, "GET").then((q) => setPosts(q.posts || [])).catch(() => {});
@@ -120,7 +122,7 @@ export default function AutoMode({ user }) {
     if (!meta && !tiktok) return;
     const result = meta ? (META_MESSAGES[meta] || META_MESSAGES.erro) : (TIKTOK_MESSAGES[tiktok] || TIKTOK_MESSAGES.erro);
     setNotice(result);
-    setShowSettings((meta || tiktok) !== "ok");
+    setShowNetworks((meta || tiktok) !== "ok");
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
@@ -216,7 +218,7 @@ export default function AutoMode({ user }) {
       return;
     }
     if (!usableNetworks(acc).length) {
-      setShowSettings(true);
+      setShowNetworks(true);
       setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
       return;
     }
@@ -275,9 +277,14 @@ export default function AutoMode({ user }) {
             </p>
           )}
         </div>
-        <button type="button" style={ghostBtn} onClick={() => setShowSettings((v) => !v)}>
-          <Settings size={15} /> Definições
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button type="button" style={ghostBtn} onClick={() => setShowNetworks((v) => !v)}>
+            <Link2 size={15} /> Redes
+          </button>
+          <button type="button" style={ghostBtn} onClick={() => setShowSettings((v) => !v)}>
+            <Settings size={15} /> Definições
+          </button>
+        </div>
       </div>
 
       {loadError && (
@@ -287,11 +294,19 @@ export default function AutoMode({ user }) {
         </div>
       )}
 
+      {showNetworks && account && (
+        <NetworksPanel
+          account={account}
+          onSaved={(snapshot) => setAccount(snapshot)}
+          onRefresh={refresh}
+          onClose={() => setShowNetworks(false)}
+        />
+      )}
+
       {showSettings && account && (
         <SettingsPanel
           account={account}
           onSaved={(snapshot) => { setAccount(snapshot); setNotice("Definições guardadas."); }}
-          onRefresh={refresh}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -509,38 +524,22 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
 
 /* ---------- definições ---------- */
 
-function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
-  const [draft, setDraft] = useState(() => ({
-    ...account.profile.business,
-    nichosText: (account.profile.business.nichos || []).join(", "),
-    publishDays: account.profile.publishDays,
-    publishHour: account.profile.publishHour,
-    autoApprove: account.profile.autoApprove,
-    networks: account.profile.networks,
-  }));
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [deleting, setDeleting] = useState(false);
-  const [confirmText, setConfirmText] = useState("");
-  const set = (fields) => setDraft((d) => ({ ...d, ...fields }));
-  const toggleDay = (d) => set({ publishDays: draft.publishDays.includes(d) ? draft.publishDays.filter((x) => x !== d) : [...draft.publishDays, d].sort() });
-  const conns = account.connections;
+/* ---------- ligar as redes sociais ---------- */
 
-  const save = async () => {
-    setSaving(true);
+function NetworksPanel({ account, onSaved, onRefresh, onClose }) {
+  const [networks, setNetworks] = useState(account.profile.networks);
+  const [message, setMessage] = useState("");
+
+  const toggle = async (id, on) => {
+    const next = { ...networks, [id]: on };
+    setNetworks(next);
     setMessage("");
     try {
-      const { nichosText, publishDays, publishHour, autoApprove, networks, ...business } = draft;
-      const snapshot = await callApi("/api/profile", {
-        business: { ...business, nichos: nichosText.split(",").map((n) => n.trim()).filter(Boolean) },
-        publishDays, publishHour, autoApprove, networks,
-      }, "PUT");
+      const snapshot = await callApi("/api/profile", { networks: next }, "PUT");
       onSaved(snapshot);
-      setMessage("Guardado.");
     } catch (err) {
+      setNetworks(networks);
       setMessage(err.message);
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -562,26 +561,17 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
     }
   };
 
-  const deleteAccount = async () => {
-    try {
-      await callApi("/api/delete-account", { confirm: confirmText });
-      const { supabase } = await import("./lib/supabase.js");
-      await supabase.auth.signOut();
-    } catch (err) {
-      setMessage(err.message);
-    }
-  };
-
   return (
     <div style={{ marginTop: 18, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 className="osw" style={{ fontSize: 17, textTransform: "uppercase", margin: 0 }}>Definições</h2>
+        <h2 className="osw" style={{ fontSize: 17, textTransform: "uppercase", margin: 0 }}>Liga as tuas redes</h2>
         <button type="button" style={ghostBtn} onClick={onClose}><XIcon size={14} /> Fechar</button>
       </div>
-
-      <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: "20px 0 0" }}>Redes sociais</h3>
-      {NETWORKS.map((n) => {
-        const c = conns[n.id];
+      <p style={{ color: C.steel, fontSize: 13, margin: "8px 0 0" }}>
+        Liga as contas onde a app vai publicar por ti. Podes ligar só uma, ou todas.
+      </p>
+            {NETWORKS.map((n) => {
+        const c = account.connections[n.id];
         const ok = c.connected && !c.needsReconnect;
         const who = n.id === "instagram" ? c.username && `@${c.username}` : n.id === "facebook" ? c.pageName : c.displayName;
         const metaSide = n.id !== "tiktok";
@@ -600,7 +590,7 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
               {ok ? (
                 <>
                   <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-                    <input type="checkbox" checked={draft.networks[n.id]} onChange={(e) => set({ networks: { ...draft.networks, [n.id]: e.target.checked } })} />
+                    <input type="checkbox" checked={networks[n.id]} onChange={(e) => toggle(n.id, e.target.checked)} />
                     Publicar aqui
                   </label>
                   <button type="button" style={ghostBtn} onClick={() => disconnect(n.id)}>Desligar{metaSide ? " Facebook e Instagram" : ""}</button>
@@ -614,7 +604,61 @@ function SettingsPanel({ account, onSaved, onRefresh, onClose }) {
           </div>
         );
       })}
-      <p style={{ color: C.steel, fontSize: 12, margin: "8px 0 0" }}>Não te esqueças de guardar para aplicar os interruptores.</p>
+
+      {message && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{message}</div>}
+    </div>
+  );
+}
+
+function SettingsPanel({ account, onSaved, onClose }) {
+  const [draft, setDraft] = useState(() => ({
+    ...account.profile.business,
+    nichosText: (account.profile.business.nichos || []).join(", "),
+    publishDays: account.profile.publishDays,
+    publishHour: account.profile.publishHour,
+    autoApprove: account.profile.autoApprove,
+  }));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const set = (fields) => setDraft((d) => ({ ...d, ...fields }));
+  const toggleDay = (d) => set({ publishDays: draft.publishDays.includes(d) ? draft.publishDays.filter((x) => x !== d) : [...draft.publishDays, d].sort() });
+
+  const save = async () => {
+    setSaving(true);
+    setMessage("");
+    try {
+      const { nichosText, publishDays, publishHour, autoApprove, ...business } = draft;
+      const snapshot = await callApi("/api/profile", {
+        business: { ...business, nichos: nichosText.split(",").map((n) => n.trim()).filter(Boolean) },
+        publishDays, publishHour, autoApprove,
+      }, "PUT");
+      onSaved(snapshot);
+      setMessage("Guardado.");
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    try {
+      await callApi("/api/delete-account", { confirm: confirmText });
+      const { supabase } = await import("./lib/supabase.js");
+      await supabase.auth.signOut();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+
+  return (
+    <div style={{ marginTop: 18, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2 className="osw" style={{ fontSize: 17, textTransform: "uppercase", margin: 0 }}>Definições</h2>
+        <button type="button" style={ghostBtn} onClick={onClose}><XIcon size={14} /> Fechar</button>
+      </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 26, gap: 8, flexWrap: "wrap" }}>
         <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: 0 }}>Perfil do negócio</h3>
