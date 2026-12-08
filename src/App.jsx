@@ -99,17 +99,6 @@ const ASPECTS = [
 
 const DEMO_IMAGE_URL = "https://picsum.photos/id/1080/900/1125";
 
-const CONNECT_PLATFORMS = [
-  { id: "instagram", label: "Instagram", icon: Instagram, color: "#E1306C" },
-  { id: "facebook", label: "Facebook", icon: Facebook, color: "#1877F2" },
-  { id: "tiktok", label: "TikTok", letter: "Tt", color: "#25F4EE" },
-  { id: "linkedin", label: "LinkedIn", letter: "in", color: "#0A66C2" },
-  { id: "youtube", label: "YouTube", icon: Youtube, color: "#FF0000" },
-  { id: "x", label: "X", icon: XIcon, color: "#F1F0EC" },
-  { id: "google-business", label: "Google Business", letter: "G", color: "#4285F4" },
-  { id: "threads", label: "Threads", letter: "@", color: "#F1F0EC" },
-];
-
 const STAGES = [
   { id: 1, label: "Carregar", icon: Upload },
   { id: 2, label: "Edição", icon: SlidersHorizontal },
@@ -158,8 +147,6 @@ function filterString(edit) {
 export default function App() {
   const [session, setSession] = useState(undefined); // undefined = a verificar, null = sem sessão
   const [recovery, setRecovery] = useState(false);
-  const [accountsScreenDone, setAccountsScreenDone] = useState(true);
-  const [connections, setConnections] = useState({});
 
   useEffect(() => {
     if (!supabase) { setSession(null); return undefined; }
@@ -315,16 +302,6 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
 
   if (!session) {
     return <AuthScreen />;
-  }
-
-  if (!accountsScreenDone) {
-    return (
-      <ConnectAccountsScreen
-        connections={connections}
-        setConnections={setConnections}
-        onContinue={() => setAccountsScreenDone(true)}
-      />
-    );
   }
 
   return (
@@ -1319,169 +1296,3 @@ function AuthScreen() {
   );
 }
 
-/* ================= CONTAS LIGADAS =================
-   Nota: isto é só a parte visual do fluxo de ligação às redes sociais. Ligar
-   de verdade a cada rede (Instagram, Facebook, TikTok, LinkedIn, YouTube, X,
-   Google Business, Threads) exige pedir acesso de programador a cada
-   plataforma e um backend que faça o OAuth em segurança — isso é trabalho de
-   programação à parte. Aqui, "ligar" só pede um nome de utilizador/página e
-   guarda-o em memória, para teres o ecrã e o fluxo prontos. */
-function ConnectAccountsScreen({ connections, setConnections, onContinue }) {
-  const [openId, setOpenId] = useState(null);
-  const [handleInput, setHandleInput] = useState("");
-
-  const connectedCount = Object.keys(connections).length;
-
-  const startConnect = (id) => {
-    setOpenId(id);
-    setHandleInput("");
-  };
-
-  const confirmConnect = (id) => {
-    const value = handleInput.trim();
-    if (!value) return;
-    setConnections((prev) => ({ ...prev, [id]: value }));
-    setOpenId(null);
-    setHandleInput("");
-  };
-
-  const disconnect = (id) => {
-    setConnections((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
-  };
-
-  return (
-    <div
-      style={{
-        background: "#17181B", color: "#F1F0EC", minHeight: "100vh",
-        fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px",
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
-        .osw { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }
-      `}</style>
-
-      <div style={{ maxWidth: 480, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3A3E46" }} />
-          <span className="osw" style={{ fontSize: 20, fontWeight: 700, textTransform: "uppercase" }}>No Ar</span>
-        </div>
-        <h2 className="osw" style={{ fontSize: 24, textTransform: "uppercase", marginTop: 18, marginBottom: 6 }}>
-          Liga as tuas redes
-        </h2>
-        <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 24 }}>
-          Liga as contas que vais usar para publicar. Podes ligar mais tarde as que faltarem.
-        </p>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {CONNECT_PLATFORMS.map((p) => {
-            const Icon = p.icon;
-            const connectedHandle = connections[p.id];
-            const isOpen = openId === p.id;
-            return (
-              <div
-                key={p.id}
-                style={{
-                  background: "#1F2226", border: connectedHandle ? "1px solid rgba(232,64,42,0.4)" : "1px solid rgba(255,255,255,0.1)",
-                  borderRadius: 12, padding: 14,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div
-                    style={{
-                      width: 38, height: 38, minWidth: 38, borderRadius: "50%",
-                      background: p.color, display: "flex", alignItems: "center", justifyContent: "center",
-                    }}
-                  >
-                    {Icon ? (
-                      <Icon size={18} color="#17181B" />
-                    ) : (
-                      <span className="osw" style={{ color: "#17181B", fontSize: 13, fontWeight: 700 }}>{p.letter}</span>
-                    )}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600 }}>{p.label}</div>
-                    <div style={{ fontSize: 12, color: connectedHandle ? "#8FD19E" : "#8B92A0" }}>
-                      {connectedHandle ? `Ligado · ${connectedHandle}` : "Não ligado"}
-                    </div>
-                  </div>
-                  {connectedHandle ? (
-                    <button
-                      type="button" onClick={() => disconnect(p.id)}
-                      style={{
-                        fontSize: 12, padding: "7px 14px", borderRadius: 20, cursor: "pointer",
-                        background: "transparent", border: "1px solid rgba(255,255,255,0.18)", color: "#8B92A0",
-                      }}
-                    >
-                      Desligar
-                    </button>
-                  ) : (
-                    <button
-                      type="button" onClick={() => startConnect(p.id)}
-                      className="osw"
-                      style={{
-                        fontSize: 12, padding: "8px 16px", borderRadius: 20, cursor: "pointer",
-                        background: "#E8402A", border: "none", color: "#17181B", fontWeight: 600, textTransform: "uppercase",
-                      }}
-                    >
-                      Ligar
-                    </button>
-                  )}
-                </div>
-
-                {isOpen && !connectedHandle && (
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                    <label style={{ fontSize: 12, textTransform: "uppercase", color: "#8B92A0" }}>
-                      Utilizador / página em {p.label}
-                      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                        <input
-                          autoFocus type="text" value={handleInput}
-                          onChange={(e) => setHandleInput(e.target.value)}
-                          onKeyDown={(e) => { if (e.key === "Enter") confirmConnect(p.id); }}
-                          placeholder="@a_tua_conta"
-                          style={{
-                            flex: 1, background: "#17181B", border: "1px solid rgba(255,255,255,0.14)",
-                            borderRadius: 8, padding: "10px 12px", color: "#F1F0EC", fontSize: 14,
-                            fontFamily: "'IBM Plex Sans', sans-serif",
-                          }}
-                        />
-                        <button
-                          type="button" onClick={() => confirmConnect(p.id)}
-                          style={{
-                            padding: "0 16px", borderRadius: 8, border: "none",
-                            background: "#E8402A", color: "#17181B", fontWeight: 600, cursor: "pointer",
-                          }}
-                        >
-                          <Check size={16} />
-                        </button>
-                      </div>
-                    </label>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <button
-          type="button" onClick={onContinue} className="osw"
-          style={{
-            width: "100%", marginTop: 28, padding: "14px", borderRadius: 10, border: "none",
-            background: "#E8402A", color: "#17181B", fontSize: 15, fontWeight: 700,
-            textTransform: "uppercase", cursor: "pointer",
-          }}
-        >
-          {connectedCount > 0 ? "Continuar" : "Continuar sem ligar agora"}
-        </button>
-
-        <p style={{ fontSize: 11, color: "#565C66", textAlign: "center", marginTop: 16, lineHeight: 1.5 }}>
-          Versão de demonstração — "ligar" aqui não cria uma ligação real à rede social, só guarda o nome em memória enquanto testas a app.
-        </p>
-      </div>
-    </div>
-  );
-}
