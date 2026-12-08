@@ -3,6 +3,7 @@ import {
   Upload, Loader2, Check, CheckCheck, X as XIcon, RefreshCw, Settings, Sparkles, Clock,
   AlertTriangle, Image as ImageIcon, Video as VideoIcon, Trash2, Instagram, Link2,
 } from "lucide-react";
+import ConnectAccounts from "./ConnectAccounts.jsx";
 import {
   PROFILE_PRESETS, loadItems, saveItems, makeId, formatSlot, callApi,
   uploadToCloudinary, finalUrl, analysisUrl, waitForAsset,
@@ -262,6 +263,17 @@ export default function AutoMode({ user }) {
 
   /* ---------- interface ---------- */
 
+  if (showNetworks && account) {
+    return (
+      <ConnectAccounts
+        account={account}
+        onSaved={(snapshot) => setAccount(snapshot)}
+        onRefresh={refresh}
+        onContinue={() => setShowNetworks(false)}
+      />
+    );
+  }
+
   return (
     <div style={{ maxWidth: 860, margin: "0 auto", padding: "28px 20px 80px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
@@ -292,15 +304,6 @@ export default function AutoMode({ user }) {
           <AlertTriangle size={15} /> {loadError}
           <button type="button" style={ghostBtn} onClick={refresh}><RefreshCw size={13} /> Tentar outra vez</button>
         </div>
-      )}
-
-      {showNetworks && account && (
-        <NetworksPanel
-          account={account}
-          onSaved={(snapshot) => setAccount(snapshot)}
-          onRefresh={refresh}
-          onClose={() => setShowNetworks(false)}
-        />
       )}
 
       {showSettings && account && (
@@ -523,92 +526,6 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
 }
 
 /* ---------- definições ---------- */
-
-/* ---------- ligar as redes sociais ---------- */
-
-function NetworksPanel({ account, onSaved, onRefresh, onClose }) {
-  const [networks, setNetworks] = useState(account.profile.networks);
-  const [message, setMessage] = useState("");
-
-  const toggle = async (id, on) => {
-    const next = { ...networks, [id]: on };
-    setNetworks(next);
-    setMessage("");
-    try {
-      const snapshot = await callApi("/api/profile", { networks: next }, "PUT");
-      onSaved(snapshot);
-    } catch (err) {
-      setNetworks(networks);
-      setMessage(err.message);
-    }
-  };
-
-  const connect = async (network) => {
-    try {
-      const { url } = await callApi(network === "tiktok" ? "/api/tiktok-connect" : "/api/meta-connect", {});
-      window.location.href = url;
-    } catch (err) {
-      setMessage(err.message);
-    }
-  };
-
-  const disconnect = async (network) => {
-    try {
-      await callApi(network === "tiktok" ? "/api/tiktok-disconnect" : "/api/meta-disconnect", {});
-      await onRefresh();
-    } catch (err) {
-      setMessage(err.message);
-    }
-  };
-
-  return (
-    <div style={{ marginTop: 18, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 className="osw" style={{ fontSize: 17, textTransform: "uppercase", margin: 0 }}>Liga as tuas redes</h2>
-        <button type="button" style={ghostBtn} onClick={onClose}><XIcon size={14} /> Fechar</button>
-      </div>
-      <p style={{ color: C.steel, fontSize: 13, margin: "8px 0 0" }}>
-        Liga as contas onde a app vai publicar por ti. Podes ligar só uma, ou todas.
-      </p>
-            {NETWORKS.map((n) => {
-        const c = account.connections[n.id];
-        const ok = c.connected && !c.needsReconnect;
-        const who = n.id === "instagram" ? c.username && `@${c.username}` : n.id === "facebook" ? c.pageName : c.displayName;
-        const metaSide = n.id !== "tiktok";
-        return (
-          <div key={n.id} style={{ marginTop: 10, background: C.raised, borderRadius: 10, padding: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 14 }}>{n.label}</strong>
-              {ok ? (
-                <span style={{ color: C.green, fontSize: 13 }}>Ligado{who ? `: ${who}` : ""}</span>
-              ) : (
-                <span style={{ color: c.needsReconnect ? "#FF8A65" : C.steel, fontSize: 13 }}>{c.needsReconnect ? "Ligação expirou" : "Não ligado"}</span>
-              )}
-            </div>
-            <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>{n.note}</p>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
-              {ok ? (
-                <>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-                    <input type="checkbox" checked={networks[n.id]} onChange={(e) => toggle(n.id, e.target.checked)} />
-                    Publicar aqui
-                  </label>
-                  <button type="button" style={ghostBtn} onClick={() => disconnect(n.id)}>Desligar{metaSide ? " Facebook e Instagram" : ""}</button>
-                </>
-              ) : (
-                <button type="button" style={primaryBtn} onClick={() => connect(n.id)}>
-                  <Link2 size={15} /> {metaSide ? "Ligar com a Meta" : "Ligar TikTok"}
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-
-      {message && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{message}</div>}
-    </div>
-  );
-}
 
 function SettingsPanel({ account, onSaved, onClose }) {
   const [draft, setDraft] = useState(() => ({
