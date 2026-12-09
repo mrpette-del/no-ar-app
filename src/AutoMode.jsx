@@ -15,8 +15,8 @@ import {
    e no Facebook à hora marcada. */
 
 const C = {
-  panel: "#1F2226", raised: "#262A30", red: "#E8402A", amber: "#FFB020",
-  steel: "#8B92A0", text: "#F1F0EC", line: "rgba(255,255,255,0.08)", green: "#4CC38A",
+  panel: "#17111D", raised: "#241827", red: "#FF3B5C", amber: "#FFB21A",
+  steel: "#A99CAD", text: "#FFF8F5", line: "rgba(255,255,255,0.08)", green: "#4CC38A",
 };
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MAX_PARALLEL = 2;
@@ -53,7 +53,7 @@ const usableNetworks = (acc) => NETWORKS.filter((n) => {
 });
 
 const inputStyle = {
-  width: "100%", background: "#17181B", border: "1px solid rgba(255,255,255,0.14)",
+  width: "100%", background: "#09070B", border: "1px solid rgba(255,255,255,0.14)",
   borderRadius: 8, padding: "10px 12px", color: C.text, fontSize: 14,
   fontFamily: "'IBM Plex Sans', sans-serif", marginTop: 6, boxSizing: "border-box",
 };
@@ -65,7 +65,7 @@ const ghostBtn = {
 };
 const primaryBtn = {
   display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 18px", borderRadius: 8,
-  background: C.red, border: "none", color: "#0F1115", cursor: "pointer", fontSize: 13,
+  background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", border: "none", color: "#09070B", cursor: "pointer", fontSize: 13,
   fontWeight: 600, textTransform: "uppercase",
 };
 
@@ -285,7 +285,7 @@ export default function AutoMode({ user }) {
   }
 
   return (
-    <div style={{ maxWidth: 860, margin: "0 auto", padding: "28px 20px 80px" }}>
+    <div className="nuar-auto" style={{ maxWidth: 1120, margin: "0 auto", padding: "36px clamp(16px, 3vw, 32px) 88px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
         <div>
           <h1 className="osw" style={{ fontSize: 26, textTransform: "uppercase", margin: 0 }}>Modo automático</h1>
@@ -416,7 +416,7 @@ function QueueCard({ post, onCancel }) {
   const color = post.status === "published" ? C.green : post.status === "failed" ? "#FF8A65" : C.amber;
   return (
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: 12, display: "flex", gap: 12 }}>
-      <div style={{ width: 64, height: isVideo ? 96 : 80, background: "#0F1115", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
+      <div style={{ width: 64, height: isVideo ? 96 : 80, background: "#09070B", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
         {isVideo
           ? <video src={post.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : <img src={post.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
@@ -462,7 +462,7 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
 
   return (
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: "flex", gap: 14, flexWrap: "wrap" }}>
-      <div style={{ width: 150, minWidth: 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#0F1115", borderRadius: 10, overflow: "hidden", position: "relative" }}>
+      <div style={{ width: 150, minWidth: 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#09070B", borderRadius: 10, overflow: "hidden", position: "relative" }}>
         {media && (isVideo && item.finalUrl
           ? <video src={media} controls muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : isVideo
@@ -666,7 +666,7 @@ function SettingsPanel({ account, onSaved, onClose }) {
           return (
             <button
               key={label} type="button" onClick={() => toggleDay(d)}
-              style={{ ...ghostBtn, background: on ? C.red : "transparent", color: on ? "#0F1115" : C.text, borderColor: on ? C.red : "rgba(255,255,255,0.14)" }}
+              style={{ ...ghostBtn, background: on ? C.red : "transparent", color: on ? "#09070B" : C.text, borderColor: on ? C.red : "rgba(255,255,255,0.14)" }}
             >
               {label}
             </button>

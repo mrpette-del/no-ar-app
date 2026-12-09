@@ -1,13 +1,13 @@
 {
-  "name": "No Ar — Gestão de Redes Sociais",
-  "short_name": "No Ar",
+  "name": "NUAR — Gestão de Redes Sociais",
+  "short_name": "NUAR",
   "description": "Carrega, edita, gera legendas e agenda o teu conteúdo para redes sociais.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#17181B",
-  "theme_color": "#17181B",
+  "background_color": "#09070B",
+  "theme_color": "#09070B",
   "icons": [
     {
       "src": "/icon-192.png",
