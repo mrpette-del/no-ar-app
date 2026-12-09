@@ -88,7 +88,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
             const ok = c && c.connected && !c.needsReconnect;
             const st = statusOf(p);
             return (
-              <div key={p.id} style={{ background: "#17111D", border: ok ? "1px solid rgba(232,64,42,0.4)" : "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 14, opacity: p.soon ? 0.55 : 1 }}>
+              <div key={p.id} style={{ background: "#17111D", border: ok ? "1px solid rgba(255,59,92,0.4)" : "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 14, opacity: p.soon ? 0.55 : 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <div style={{ width: 38, height: 38, minWidth: 38, borderRadius: "50%", background: p.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {Icon ? <Icon size={18} color="#09070B" /> : <span className="osw" style={{ color: "#09070B", fontSize: 13, fontWeight: 700 }}>{p.letter}</span>}

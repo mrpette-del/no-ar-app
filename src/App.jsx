@@ -321,7 +321,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
         ::selection { background: #FF3B5C; color: #09070B; }
         input[type="text"]::placeholder, textarea::placeholder { color: #766A7B; }
         @keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
-        @keyframes tallyPulse { 0%,100% { box-shadow: 0 0 8px 2px rgba(232,64,42,0.7); } 50% { box-shadow: 0 0 16px 6px rgba(232,64,42,0.9); } }
+        @keyframes tallyPulse { 0%,100% { box-shadow: 0 0 8px 2px rgba(255,59,92,0.7); } 50% { box-shadow: 0 0 16px 6px rgba(255,59,92,0.9); } }
         input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #FF3B5C; cursor: pointer; }
         .nuar-theme { background: radial-gradient(ellipse at 12% 0%, rgba(255,83,65,.11), transparent 34%), radial-gradient(ellipse at 88% 0%, rgba(208,24,124,.10), transparent 30%), #09070B !important; }
         .nuar-theme header { background: rgba(13,9,16,.88); backdrop-filter: blur(18px); position: sticky; top: 0; z-index: 20; }
@@ -547,7 +547,7 @@ function VerticalPipeline({ step, setStep }) {
                 display: "flex", alignItems: "center", justifyContent: "center",
                 background: active || done ? "#FF3B5C" : "#17111D",
                 border: active || done ? "none" : "1px solid rgba(255,255,255,0.16)",
-                boxShadow: active ? "0 0 0 4px rgba(232,64,42,0.18)" : "none",
+                boxShadow: active ? "0 0 0 4px rgba(255,59,92,0.18)" : "none",
                 transition: "all 0.3s ease",
               }}
             >
@@ -581,7 +581,7 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         style={{
-          borderRadius: 12, background: dragOver ? "rgba(232,64,42,0.06)" : "#17111D",
+          borderRadius: 12, background: dragOver ? "rgba(255,59,92,0.06)" : "#17111D",
           border: `1px solid ${dragOver ? "#FF3B5C" : "rgba(255,255,255,0.1)"}`,
           padding: mediaURL ? 20 : 40, textAlign: "center", transition: "all 0.2s ease",
         }}
@@ -688,7 +688,7 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13,
                 border: edit.preset === p.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: edit.preset === p.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                background: edit.preset === p.id ? "rgba(255,59,92,0.1)" : "#17111D",
                 color: edit.preset === p.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
@@ -709,7 +709,7 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
               style={{
                 display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 20, fontSize: 13,
                 border: edit.aspect === a.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: edit.aspect === a.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                background: edit.aspect === a.id ? "rgba(255,59,92,0.1)" : "#17111D",
                 color: edit.aspect === a.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
@@ -782,7 +782,7 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13,
                 border: tone === t.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: tone === t.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                background: tone === t.id ? "rgba(255,59,92,0.1)" : "#17111D",
                 color: tone === t.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
@@ -796,7 +796,7 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
         onClick={onGenerate} disabled={loading || !hasMedia} className="osw"
         style={{
           display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 8,
-          background: "#241827", border: "1px solid rgba(232,64,42,0.4)", color: "#FF3B5C",
+          background: "#241827", border: "1px solid rgba(255,59,92,0.4)", color: "#FF3B5C",
           cursor: loading ? "default" : "pointer", fontSize: 13, textTransform: "uppercase", marginBottom: 18,
         }}
       >
@@ -814,7 +814,7 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
               style={{
                 padding: "8px 14px", borderRadius: 20, fontSize: 12,
                 border: captionIdx === i ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: captionIdx === i ? "rgba(232,64,42,0.1)" : "transparent",
+                background: captionIdx === i ? "rgba(255,59,92,0.1)" : "transparent",
                 color: captionIdx === i ? "#FF3B5C" : "#A99CAD", cursor: "pointer",
               }}
             >
@@ -853,7 +853,7 @@ function StepMusic({ mood, setMood, track, setTrack }) {
             style={{
               padding: "8px 16px", borderRadius: 20, fontSize: 13,
               border: mood === m.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-              background: mood === m.id ? "rgba(232,64,42,0.1)" : "#17111D",
+              background: mood === m.id ? "rgba(255,59,92,0.1)" : "#17111D",
               color: mood === m.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
             }}
           >
@@ -871,7 +871,7 @@ function StepMusic({ mood, setMood, track, setTrack }) {
               style={{
                 display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 10,
                 border: active ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.1)",
-                background: active ? "rgba(232,64,42,0.08)" : "#17111D", cursor: "pointer", textAlign: "left",
+                background: active ? "rgba(255,59,92,0.08)" : "#17111D", cursor: "pointer", textAlign: "left",
               }}
             >
               <div style={{ width: 34, height: 34, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: active ? "#FF3B5C" : "#241827" }}>
