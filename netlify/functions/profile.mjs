@@ -15,6 +15,22 @@ function cleanBusiness(b = {}) {
   };
 }
 
+function cleanTemplates(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).slice(0, 20).map((t, i) => {
+    let id = cleanText(t?.id, 40) || `t${i + 1}`;
+    while (seen.has(id)) id += "x";
+    seen.add(id);
+    const days = [...new Set((Array.isArray(t?.publishDays) ? t.publishDays : []).map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).sort();
+    return {
+      id, name: cleanText(t?.name, 60) || `Template ${i + 1}`, ...cleanBusiness(t),
+      publishDays: days.length ? days : [2, 4, 6],
+      publishHour: clamp(t?.publishHour, 0, 23, 11),
+      autoApprove: Boolean(t?.autoApprove),
+    };
+  });
+}
+
 async function snapshot(user) {
   const profile = await loadProfile(user.id);
   if (!profile) return null;
@@ -48,7 +64,20 @@ export default async (req) => {
     const body = await readJson(req);
     if (!body) return fail("Pedido inválido.");
     const fields = {};
-    if (body.business) fields.business = cleanBusiness(body.business);
+    if (Array.isArray(body.templates)) {
+      const templates = cleanTemplates(body.templates);
+      if (!templates.length) return fail("Tem de existir pelo menos um template.");
+      const active = templates.find((t) => t.id === body.activeTemplate) || templates[0];
+      // O template ativo é copiado para os campos que a IA e a fila já lêem.
+      fields.business = { ...cleanBusiness(active), templates, activeTemplate: active.id };
+      fields.publish_days = active.publishDays;
+      fields.publish_hour = active.publishHour;
+      fields.auto_approve = active.autoApprove;
+    } else if (body.business) {
+      const prev = (await loadProfile(user.id))?.business || {};
+      fields.business = { ...cleanBusiness(body.business), templates: prev.templates, activeTemplate: prev.activeTemplate };
+      if (!fields.business.templates) { delete fields.business.templates; delete fields.business.activeTemplate; }
+    }
     if (body.publishDays) {
       const days = [...new Set((Array.isArray(body.publishDays) ? body.publishDays : []).map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
       if (!days.length) return fail("Escolhe pelo menos um dia de publicação.");
