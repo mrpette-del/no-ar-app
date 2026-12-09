@@ -616,26 +616,6 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
       </div>
-
-
-      <div style={{ marginTop: 26 }}>
-        <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#8B92A0" }}>Plataforma</span>
-        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          {PLATFORMS.map((p) => (
-            <button
-              key={p.id} onClick={() => setPlatform(p.id)}
-              style={{
-                padding: "8px 16px", borderRadius: 20, fontSize: 13,
-                border: platform === p.id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
-                background: platform === p.id ? "rgba(232,64,42,0.1)" : "#1F2226",
-                color: platform === p.id ? "#F1F0EC" : "#8B92A0", cursor: "pointer",
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
