@@ -344,9 +344,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
               animation: published ? "tallyPulse 1.6s ease-in-out infinite" : "none",
             }}
           />
-          <span className="osw" style={{ fontSize: 22, fontWeight: 700, textTransform: "uppercase" }}>
-            No Ar
-          </span>
+          <img src="/icon-192.png" alt="Logo" style={{ width: 40, height: 40, borderRadius: 9, display: "block" }} />
           <span className="noar-tagline" style={{ color: "#8B92A0", fontSize: 13, marginLeft: 6 }}>
             gestão de conteúdo para redes sociais
           </span>
