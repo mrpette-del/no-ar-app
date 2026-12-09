@@ -334,7 +334,7 @@ export default function AutoMode({ user }) {
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => { setNotice(""); inputRef.current?.click(); }}
         style={{
           marginTop: 22, padding: "34px 20px", textAlign: "center", cursor: "pointer", borderRadius: 14,
           border: `2px dashed ${dragOver ? C.red : "rgba(255,255,255,0.18)"}`,
@@ -348,6 +348,7 @@ export default function AutoMode({ user }) {
         <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Toca aqui ou arrasta vários ficheiros de uma vez</div>
         <input
           ref={inputRef} type="file" multiple accept="image/*,video/*" style={{ display: "none" }}
+          onClick={(e) => e.stopPropagation()}
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
         />
       </div>
