@@ -2,6 +2,7 @@ import { select, update, rpc } from "./db.mjs";
 import { decrypt, encrypt } from "./secrets.mjs";
 import { MetaError, createContainer, containerStatus, publishContainer, publishToFacebook } from "./meta.mjs";
 import { TikTokError, refreshTokens, startVideoPost, postStatus } from "./tiktok.mjs";
+import * as ig from "./instagram.mjs";
 
 const MAX_TRIES = 3;
 const PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
@@ -30,18 +31,30 @@ async function stepFacebook(post, st, ctx) {
 }
 
 async function stepInstagram(post, st, ctx, now) {
-  const meta = await ctx.meta();
-  if (!meta || !meta.account.ig_user_id) return { state: "failed", error: "Instagram não ligado." };
+  const direct = await ctx.instagram();
+  const meta = direct ? null : await ctx.meta();
+  if (!direct && (!meta || !meta.account.ig_user_id)) return { state: "failed", error: "Instagram não ligado." };
+  const api = direct
+    ? {
+        create: () => ig.createContainer(direct.token, direct.row.ig_user_id, post),
+        status: (id) => ig.containerStatus(direct.token, id),
+        publish: (id) => ig.publishContainer(direct.token, direct.row.ig_user_id, id),
+      }
+    : {
+        create: () => createContainer(meta.account, meta.token, post),
+        status: (id) => containerStatus(meta.token, id),
+        publish: (id) => publishContainer(meta.account, meta.token, id),
+      };
   try {
     if (st.state === "pending") {
-      const containerId = await createContainer(meta.account, meta.token, post);
+      const containerId = await api.create();
       st = { state: "processing", containerId, startedAt: now };
       if (post.tipo !== "Foto") return st; // os Reels demoram: fecha-se na próxima execução
       await ctx.sleep(3000);
     }
-    const status = await containerStatus(meta.token, st.containerId);
+    const status = await api.status(st.containerId);
     if (status.code === "FINISHED") {
-      return { state: "done", id: await publishContainer(meta.account, meta.token, st.containerId) };
+      return { state: "done", id: await api.publish(st.containerId) };
     }
     if (status.code === "ERROR" || status.code === "EXPIRED") {
       return retry({ state: "pending", tries: st.tries }, `O Instagram recusou o ficheiro (${status.detail || status.code}).`);
@@ -51,6 +64,10 @@ async function stepInstagram(post, st, ctx, now) {
     }
     return st;
   } catch (err) {
+    if (direct && err instanceof ig.InstagramError && err.code === 190) {
+      ctx.reconnectInstagram = true;
+      return { state: "failed", error: "A ligação ao Instagram expirou. Volta a ligar a conta em Redes." };
+    }
     return metaFailure(st, err, ctx);
   }
 }
@@ -91,14 +108,23 @@ const STEPS = { instagram: stepInstagram, facebook: stepFacebook, tiktok: stepTi
 
 // Contexto de um utilizador: contas ligadas e tokens, carregados só se forem precisos.
 function makeContext(userId, now, sleep) {
-  const ctx = { sleep, reconnectMeta: false, reconnectTikTok: false };
-  let metaCache; let ttCache;
+  const ctx = { sleep, reconnectMeta: false, reconnectTikTok: false, reconnectInstagram: false };
+  let metaCache; let ttCache; let igCache;
   ctx.meta = async () => {
     if (metaCache === undefined) {
       const [account] = await select("social_accounts", `user_id=eq.${userId}`);
       metaCache = account && !account.needs_reconnect ? { account, token: decrypt(account.token_enc) } : null;
     }
     return metaCache;
+  };
+  ctx.instagram = async () => {
+    if (igCache === undefined) {
+      const [row] = await select("instagram_accounts", `user_id=eq.${userId}`);
+      if (!row || row.needs_reconnect) { igCache = null; return igCache; }
+      const token = decrypt(row.token_enc);
+      igCache = { row, token };
+    }
+    return igCache;
   };
   ctx.tiktok = async () => {
     if (ttCache === undefined) {
@@ -154,6 +180,7 @@ async function work(post, now, sleep, summary) {
     ...(fin?.status === "published" ? { published_at: new Date(now).toISOString() } : {}),
   });
   if (ctx.reconnectMeta) await update("social_accounts", `user_id=eq.${post.user_id}`, { needs_reconnect: true });
+  if (ctx.reconnectInstagram) await update("instagram_accounts", `user_id=eq.${post.user_id}`, { needs_reconnect: true });
   if (ctx.reconnectTikTok) await update("tiktok_accounts", `user_id=eq.${post.user_id}`, { needs_reconnect: true });
   if (fin) {
     if (fin.status === "published") summary.published++;

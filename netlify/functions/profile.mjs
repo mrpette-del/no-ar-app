@@ -19,6 +19,7 @@ async function snapshot(user) {
   const profile = await loadProfile(user.id);
   if (!profile) return null;
   const [meta] = await select("social_accounts", `user_id=eq.${user.id}&select=page_name,ig_user_id,ig_username,needs_reconnect`);
+  const [igd] = await select("instagram_accounts", `user_id=eq.${user.id}&select=username,needs_reconnect`);
   const [tt] = await select("tiktok_accounts", `user_id=eq.${user.id}&select=display_name,needs_reconnect`);
   return {
     email: user.email,
@@ -26,7 +27,9 @@ async function snapshot(user) {
     plan: planInfo(profile),
     connections: {
       facebook: meta ? { connected: true, pageName: meta.page_name, needsReconnect: meta.needs_reconnect } : { connected: false },
-      instagram: meta?.ig_user_id ? { connected: true, username: meta.ig_username, needsReconnect: meta.needs_reconnect } : { connected: false },
+      instagram: igd
+        ? { connected: true, username: igd.username, needsReconnect: igd.needs_reconnect }
+        : meta?.ig_user_id ? { connected: true, username: meta.ig_username, needsReconnect: meta.needs_reconnect } : { connected: false },
       tiktok: tt ? { connected: true, displayName: tt.display_name, needsReconnect: tt.needs_reconnect } : { connected: false },
     },
   };

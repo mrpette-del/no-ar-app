@@ -47,3 +47,13 @@ Limites do TikTok a ter em conta:
 - Só vídeos (a API de fotos exige um domínio verificado, que o Cloudinary não permite). Máximo 64 MB.
 - Enquanto a app não passar na auditoria do TikTok, os vídeos ficam **privados** (só o dono vê), com um máximo de 5 utilizadores por dia e contas privadas. Para publicar em público é preciso pedir a auditoria.
 - Vídeos grandes podem aproximar-se do limite de ~30 s das funções agendadas do Netlify; se falhar, o post fica marcado como falhado e a quota é devolvida.
+
+### Instagram com login unificado (sem Página do Facebook)
+
+O botão **Ligar** do Instagram abre o login da Meta onde o cliente entra com a conta do Instagram. Precisa de conta **Business ou Creator**; não precisa de Página do Facebook. Usa o `META_APP_ID`/`META_APP_SECRET` da mesma app.
+
+1. Corre `supabase/migrations/003_instagram_login.sql`.
+2. Na app da Meta: *Casos de utilização > Instagram > API setup with Unified login* > **Create new configuration** (modelo "Instagram Login Compatible"). Copia o *Configuration ID* para `INSTAGRAM_CONFIG_ID`.
+3. No mesmo ecrã, regista o redirecionamento `https://O-TEU-SITE/api/instagram-callback`.
+4. Enquanto a app estiver em modo de desenvolvimento, cada conta de Instagram tem de ser adicionada em *Funções da app > Testadores do Instagram* e aceitar o convite no Instagram.
+5. Para uso público: App Review + verificação do negócio.

@@ -21,11 +21,18 @@ const C = {
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MAX_PARALLEL = 2;
 const META_MESSAGES = {
-  ok: "Instagram e Facebook ligados com sucesso.",
-  cancelado: "Cancelaste a ligação ao Facebook/Instagram.",
+  ok: "Facebook ligado com sucesso.",
+  cancelado: "Cancelaste a ligação ao Facebook.",
   sessao: "A ligação expirou. Tenta outra vez.",
-  "sem-pagina": "Não encontrei nenhuma página de Facebook na tua conta. Cria uma página (e liga-lhe o Instagram profissional) e tenta outra vez.",
-  erro: "Não foi possível ligar o Facebook/Instagram. Tenta outra vez.",
+  "sem-pagina": "Não encontrei nenhuma página de Facebook na tua conta. Cria uma página de Facebook e tenta outra vez.",
+  erro: "Não foi possível ligar o Facebook. Tenta outra vez.",
+};
+const INSTAGRAM_MESSAGES = {
+  ok: "Instagram ligado com sucesso.",
+  cancelado: "Cancelaste a ligação ao Instagram.",
+  sessao: "A ligação expirou. Tenta outra vez.",
+  "sem-permissao": "O Instagram não deu permissão para publicar. Volta a ligar e aceita tudo.",
+  erro: "Não foi possível ligar o Instagram. Confirma que é uma conta profissional (Business ou Creator) e tenta outra vez.",
 };
 const TIKTOK_MESSAGES = {
   ok: "TikTok ligado com sucesso.",
@@ -120,10 +127,13 @@ export default function AutoMode({ user }) {
     const params = new URLSearchParams(window.location.search);
     const meta = params.get("meta");
     const tiktok = params.get("tiktok");
-    if (!meta && !tiktok) return;
-    const result = meta ? (META_MESSAGES[meta] || META_MESSAGES.erro) : (TIKTOK_MESSAGES[tiktok] || TIKTOK_MESSAGES.erro);
+    const instagram = params.get("instagram");
+    if (!meta && !tiktok && !instagram) return;
+    const result = meta ? (META_MESSAGES[meta] || META_MESSAGES.erro)
+      : instagram ? (INSTAGRAM_MESSAGES[instagram] || INSTAGRAM_MESSAGES.erro)
+      : (TIKTOK_MESSAGES[tiktok] || TIKTOK_MESSAGES.erro);
     setNotice(result);
-    setShowNetworks((meta || tiktok) !== "ok");
+    setShowNetworks((meta || tiktok || instagram) !== "ok");
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
