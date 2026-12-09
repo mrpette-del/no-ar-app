@@ -77,13 +77,11 @@ const STATUS_LABEL = {
 };
 const BUSY = Object.keys(STATUS_LABEL);
 
-export default function AutoMode({ user }) {
+export default function AutoMode({ user, view = "painel", onNavigate = () => {}, hidden = false }) {
   const [account, setAccount] = useState(null);
   const [posts, setPosts] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [items, setItems] = useState(() => loadItems(user.id));
-  const [showSettings, setShowSettings] = useState(false);
-  const [showNetworks, setShowNetworks] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -113,8 +111,8 @@ export default function AutoMode({ user }) {
 
   useEffect(() => {
     refresh().then((acc) => {
-      if (acc && !usableNetworks(acc).length) setShowNetworks(true);
-      else if (acc && !acc.profile.business.nome) setShowSettings(true);
+      if (acc && !usableNetworks(acc).length) onNavigate("redes");
+      else if (acc && !acc.profile.business.nome) onNavigate("definicoes");
     });
     const timer = setInterval(() => {
       callApi("/api/queue", null, "GET").then((q) => setPosts(q.posts || [])).catch(() => {});
@@ -133,7 +131,7 @@ export default function AutoMode({ user }) {
       : instagram ? (INSTAGRAM_MESSAGES[instagram] || INSTAGRAM_MESSAGES.erro)
       : (TIKTOK_MESSAGES[tiktok] || TIKTOK_MESSAGES.erro);
     setNotice(result);
-    setShowNetworks((meta || tiktok || instagram) !== "ok");
+    onNavigate((meta || tiktok || instagram) !== "ok" ? "redes" : "painel");
     window.history.replaceState({}, "", window.location.pathname);
   }, []);
 
@@ -224,12 +222,12 @@ export default function AutoMode({ user }) {
       return;
     }
     if (!acc.profile.business.nome) {
-      setShowSettings(true);
+      onNavigate("definicoes");
       setNotice("Antes de começar, preenche o perfil do teu negócio.");
       return;
     }
     if (!usableNetworks(acc).length) {
-      setShowNetworks(true);
+      onNavigate("redes");
       setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
       return;
     }
@@ -273,133 +271,250 @@ export default function AutoMode({ user }) {
 
   /* ---------- interface ---------- */
 
-  if (showNetworks && account) {
-    return (
-      <ConnectAccounts
-        account={account}
-        onSaved={(snapshot) => setAccount(snapshot)}
-        onRefresh={refresh}
-        onContinue={() => setShowNetworks(false)}
-      />
-    );
-  }
-
-  return (
-    <div className="nuar-auto" style={{ maxWidth: 1120, margin: "0 auto", padding: "36px clamp(16px, 3vw, 32px) 88px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-        <div>
-          <h1 className="osw" style={{ fontSize: 26, textTransform: "uppercase", margin: 0 }}>Modo automático</h1>
-          <p style={{ color: C.steel, fontSize: 14, margin: "6px 0 0", maxWidth: 520 }}>
-            Carrega fotografias e vídeos. A IA edita, escreve a legenda e a app publica nas tuas redes.
-          </p>
-          {account && (
-            <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>
-              {account.plan.label} · {account.plan.used.posts}/{account.plan.limits.posts} posts · {account.plan.used.ai}/{account.plan.limits.ai} análises
-              {usableNetworks(account).length ? ` · ${usableNetworks(account).map((n) => n.label).join(", ")}` : ""}
-            </p>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button type="button" style={ghostBtn} onClick={() => setShowNetworks((v) => !v)}>
-            <Link2 size={15} /> Redes
-          </button>
-          <button type="button" style={ghostBtn} onClick={() => setShowSettings((v) => !v)}>
-            <Settings size={15} /> Definições
-          </button>
-        </div>
-      </div>
-
+  const wrap = { maxWidth: 1120, margin: "0 auto", padding: "32px clamp(16px, 3vw, 36px) 40px", display: hidden ? "none" : "block" };
+  const title = (t, sub) => (
+    <div style={{ marginBottom: 22 }}>
+      <h1 className="osw" style={{ fontSize: 28, textTransform: "uppercase", margin: 0 }}>{t}</h1>
+      {sub && <p style={{ color: C.steel, fontSize: 14, margin: "6px 0 0", maxWidth: 560 }}>{sub}</p>}
+    </div>
+  );
+  const banner = (
+    <>
       {loadError && (
-        <div style={{ marginTop: 16, color: "#FF8A65", fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ marginBottom: 16, color: "#FF8A65", fontSize: 13, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <AlertTriangle size={15} /> {loadError}
           <button type="button" style={ghostBtn} onClick={refresh}><RefreshCw size={13} /> Tentar outra vez</button>
         </div>
       )}
-
-      {showSettings && account && (
-        <SettingsPanel
-          account={account}
-          onSaved={(snapshot) => { setAccount(snapshot); setNotice("Definições guardadas."); }}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-
       {notice && (
-        <div style={{ marginTop: 16, color: C.amber, fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ marginBottom: 16, color: C.amber, fontSize: 13, display: "flex", gap: 8, alignItems: "center", background: "rgba(255,178,26,0.08)", border: "1px solid rgba(255,178,26,0.25)", borderRadius: 12, padding: "10px 14px" }}>
           <AlertTriangle size={15} /> {notice}
         </div>
       )}
+    </>
+  );
 
-      <div
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
-        onClick={() => { setNotice(""); inputRef.current?.click(); }}
-        style={{
-          marginTop: 22, padding: "34px 20px", textAlign: "center", cursor: "pointer", borderRadius: 14,
-          border: `2px dashed ${dragOver ? C.red : "rgba(255,255,255,0.18)"}`,
-          background: dragOver ? "rgba(255,59,92,0.06)" : C.panel,
-        }}
-      >
-        <Upload size={28} color={C.red} />
-        <div className="osw" style={{ fontSize: 17, textTransform: "uppercase", marginTop: 10 }}>
-          Carregar fotos e vídeos
-        </div>
-        <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Toca aqui ou arrasta vários ficheiros de uma vez</div>
-        <input
-          ref={inputRef} type="file" multiple accept="image/*,video/*" style={{ display: "none" }}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
-        />
-      </div>
+  return (
+    <div className="nuar-auto" style={wrap}>
+      {banner}
 
-      {items.length > 0 && (
+      {view === "painel" && (
+        <Dashboard account={account} posts={posts} ready={ready} busy={items.filter((i) => BUSY.includes(i.status))} onNavigate={onNavigate} />
+      )}
+
+      {view === "publicar" && (
         <>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginTop: 22 }}>
-            <div style={{ color: C.steel, fontSize: 13 }}>{ready.length} por aprovar</div>
-            {ready.length > 1 && (
-              <button type="button" style={primaryBtn} onClick={() => ready.forEach((i) => approve(i))}>
-                <CheckCheck size={15} /> Aprovar todos
-              </button>
-            )}
+          {title("Nova publicação", "Carrega fotografias e vídeos. A IA edita, escreve a legenda e a app publica nas tuas redes.")}
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
+            onClick={() => { setNotice(""); inputRef.current?.click(); }}
+            style={{
+              padding: "44px 20px", textAlign: "center", cursor: "pointer", borderRadius: 20,
+              border: `2px dashed ${dragOver ? C.red : "rgba(255,255,255,0.16)"}`,
+              background: dragOver ? "rgba(255,59,92,0.07)" : C.panel,
+            }}
+          >
+            <div style={{ width: 56, height: 56, borderRadius: 16, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", background: GRADIENT }}>
+              <Upload size={26} color="#160910" />
+            </div>
+            <div className="osw" style={{ fontSize: 18, textTransform: "uppercase", marginTop: 14 }}>Carregar fotos e vídeos</div>
+            <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Toca aqui ou arrasta vários ficheiros de uma vez</div>
+            <input
+              ref={inputRef} type="file" multiple accept="image/*,video/*" style={{ display: "none" }}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
+            />
           </div>
-          <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
-            {items.map((item) => (
-              <ItemCard
-                key={item.id} item={item}
-                onChange={(fields) => patch(item.id, fields)}
-                onApprove={() => approve(item)} onRemove={() => remove(item.id)}
-                onRetry={() => retry(item)} onNewCaption={() => newCaption(item)}
-              />
-            ))}
-          </div>
+
+          {items.length > 0 && (
+            <>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginTop: 26 }}>
+                <div style={{ color: C.steel, fontSize: 13 }}>{ready.length} por aprovar</div>
+                {ready.length > 1 && (
+                  <button type="button" style={primaryBtn} onClick={() => ready.forEach((i) => approve(i))}>
+                    <CheckCheck size={15} /> Aprovar todos
+                  </button>
+                )}
+              </div>
+              <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
+                {items.map((item) => (
+                  <ItemCard
+                    key={item.id} item={item}
+                    onChange={(fields) => patch(item.id, fields)}
+                    onApprove={() => approve(item)} onRemove={() => remove(item.id)}
+                    onRetry={() => retry(item)} onNewCaption={() => newCaption(item)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
 
-      {upcoming.length > 0 && (
+      {view === "agenda" && (
         <>
-          <h2 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: "28px 0 0" }}>Na fila de publicação</h2>
-          <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
-            {upcoming.map((p) => <QueueCard key={p.id} post={p} onCancel={() => cancelPost(p)} />)}
-          </div>
+          {title("Agenda", "O que vai sair e o que já foi publicado.")}
+          {!upcoming.length && !history.length && (
+            <div style={{ color: C.steel, fontSize: 14, textAlign: "center", padding: 40, background: C.panel, borderRadius: 16 }}>
+              Ainda não há publicações. <button type="button" style={{ ...ghostBtn, marginLeft: 8 }} onClick={() => onNavigate("publicar")}>Criar a primeira</button>
+            </div>
+          )}
+          {upcoming.length > 0 && (
+            <>
+              <h2 className="osw" style={sectionTitle}>Agendadas · {upcoming.length}</h2>
+              <div style={cardGrid}>{upcoming.map((p) => <QueueCard key={p.id} post={p} onCancel={() => cancelPost(p)} />)}</div>
+            </>
+          )}
+          {history.length > 0 && (
+            <>
+              <h2 className="osw" style={{ ...sectionTitle, marginTop: 30 }}>Publicadas · {history.length}</h2>
+              <div style={cardGrid}>{history.map((p) => <QueueCard key={p.id} post={p} />)}</div>
+            </>
+          )}
         </>
       )}
 
-      {history.length > 0 && (
+      {view === "redes" && account && (
+        <ConnectAccounts embedded account={account} onSaved={(snapshot) => setAccount(snapshot)} onRefresh={refresh} onContinue={() => onNavigate("painel")} />
+      )}
+
+      {view === "definicoes" && account && (
         <>
-          <h2 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: "28px 0 0" }}>Já publicados</h2>
-          <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
-            {history.map((p) => <QueueCard key={p.id} post={p} />)}
-          </div>
+          {title("Templates", "Guarda vários templates e escolhe qual está ativo.")}
+          <SettingsPanel
+            account={account}
+            onSaved={(snapshot) => { setAccount(snapshot); setNotice("Guardado."); }}
+            onClose={() => onNavigate("painel")}
+          />
         </>
       )}
 
-      {!items.length && !posts.length && account && (
-        <div style={{ color: C.steel, fontSize: 13, textAlign: "center", padding: 28 }}>
-          Ainda não há nada por aqui. Carrega a primeira foto ou vídeo.
-        </div>
+      {(view === "redes" || view === "definicoes") && !account && !loadError && (
+        <div style={{ color: C.steel, fontSize: 14 }}>A carregar…</div>
       )}
     </div>
+  );
+}
+
+const GRADIENT = "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)";
+const sectionTitle = { fontSize: 15, textTransform: "uppercase", margin: "0 0 12px", color: C.steel };
+const cardGrid = { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" };
+
+/* ---------- painel com indicadores ---------- */
+
+function Stat({ label, value, sub, accent }) {
+  return (
+    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: "18px 20px" }}>
+      <div style={{ color: C.steel, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
+      <div className="osw" style={{ fontSize: 34, marginTop: 6, color: accent || C.text }}>{value}</div>
+      {sub && <div style={{ color: C.steel, fontSize: 12, marginTop: 2 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function Meter({ label, used, limit }) {
+  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+        <span style={{ color: C.steel }}>{label}</span><span>{used}/{limit}</span>
+      </div>
+      <div style={{ height: 8, borderRadius: 99, background: "rgba(255,255,255,0.08)", marginTop: 6, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: GRADIENT, borderRadius: 99 }} />
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ account, posts, ready, busy, onNavigate }) {
+  const queued = posts.filter((p) => p.status === "queued" || p.status === "processing");
+  const published = posts.filter((p) => p.status === "published");
+  const failed = posts.filter((p) => p.status === "failed");
+  const next = [...queued].sort((a, b) => new Date(a.publish_at) - new Date(b.publish_at))[0];
+  const done = published.length + failed.length;
+  const rate = done ? Math.round((published.length / done) * 100) : null;
+  const perNet = NETWORKS.map((n) => ({
+    ...n, count: published.filter((p) => p.results?.[n.id]?.state === "done").length,
+    on: !!account?.connections?.[n.id]?.connected && !account.connections[n.id].needsReconnect,
+  }));
+  const nome = account?.profile?.business?.nome;
+  const recent = published.slice(0, 3);
+
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 14, flexWrap: "wrap", marginBottom: 22 }}>
+        <div>
+          <h1 className="osw" style={{ fontSize: 28, textTransform: "uppercase", margin: 0 }}>Painel</h1>
+          <p style={{ color: C.steel, fontSize: 14, margin: "6px 0 0" }}>{nome ? `Resumo de ${nome}.` : "Resumo da tua conta."}</p>
+        </div>
+        <button type="button" style={{ ...primaryBtn, padding: "12px 22px", fontSize: 14, borderRadius: 12 }} onClick={() => onNavigate("publicar")}>
+          + Nova publicação
+        </button>
+      </div>
+
+      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+        <Stat label="Publicadas" value={published.length} accent={C.green} />
+        <Stat label="Agendadas" value={queued.length} accent={C.amber} />
+        <Stat label="Por aprovar" value={ready.length} sub={busy.length ? `${busy.length} em processamento` : undefined} accent={ready.length ? C.red : undefined} />
+        <Stat label="Sucesso" value={rate === null ? "–" : `${rate}%`} sub={done ? `${published.length} de ${done}` : "sem publicações ainda"} />
+      </div>
+
+      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", marginTop: 14 }}>
+        <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 20 }}>
+          <h2 className="osw" style={sectionTitle}>Próxima publicação</h2>
+          {next ? (
+            <div style={{ display: "flex", gap: 14 }}>
+              <div style={{ width: 72, height: 90, borderRadius: 12, overflow: "hidden", background: "#09070B", flexShrink: 0 }}>
+                {next.tipo === "Vídeo"
+                  ? <video src={next.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  : <img src={next.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ color: C.amber, fontSize: 13, display: "flex", gap: 6, alignItems: "center" }}><Clock size={14} /> Sai {formatSlot(next.publish_at)}</div>
+                <div style={{ fontSize: 13, marginTop: 8, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>{next.legenda}</div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ color: C.steel, fontSize: 14 }}>Nada agendado. Carrega uma foto ou vídeo para começar.</div>
+          )}
+          <button type="button" style={{ ...ghostBtn, marginTop: 16 }} onClick={() => onNavigate("agenda")}>Ver agenda</button>
+        </div>
+
+        <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 20 }}>
+          <h2 className="osw" style={sectionTitle}>Desempenho por rede</h2>
+          {perNet.map((n) => (
+            <div key={n.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${C.line}`, fontSize: 14 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ width: 8, height: 8, borderRadius: "50%", background: n.on ? C.green : "#403244" }} /> {n.label}
+              </span>
+              <span style={{ color: n.on ? C.text : C.steel }}>{n.on ? `${n.count} publicadas` : "não ligada"}</span>
+            </div>
+          ))}
+          <button type="button" style={{ ...ghostBtn, marginTop: 16 }} onClick={() => onNavigate("redes")}>Gerir redes</button>
+        </div>
+
+        {account && (
+          <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 20 }}>
+            <h2 className="osw" style={sectionTitle}>{account.plan.label}</h2>
+            <Meter label="Posts" used={account.plan.used.posts} limit={account.plan.limits.posts} />
+            <Meter label="Análises IA" used={account.plan.used.ai} limit={account.plan.limits.ai} />
+            <div style={{ color: C.steel, fontSize: 12, marginTop: 14 }}>
+              Template ativo: {(account.profile.business.templates || []).find((t) => t.id === account.profile.business.activeTemplate)?.name || nome || "–"}
+            </div>
+            <button type="button" style={{ ...ghostBtn, marginTop: 12 }} onClick={() => onNavigate("definicoes")}>Templates</button>
+          </div>
+        )}
+      </div>
+
+      {recent.length > 0 && (
+        <>
+          <h2 className="osw" style={{ ...sectionTitle, marginTop: 28 }}>Últimas publicadas</h2>
+          <div style={cardGrid}>{recent.map((p) => <QueueCard key={p.id} post={p} />)}</div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -415,8 +530,8 @@ function QueueCard({ post, onCancel }) {
   }[post.status];
   const color = post.status === "published" ? C.green : post.status === "failed" ? "#FF8A65" : C.amber;
   return (
-    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: 12, display: "flex", gap: 12 }}>
-      <div style={{ width: 64, height: isVideo ? 96 : 80, background: "#09070B", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
+    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 14, display: "flex", gap: 14 }}>
+      <div style={{ width: 76, height: isVideo ? 112 : 96, background: "#09070B", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
         {isVideo
           ? <video src={post.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : <img src={post.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
@@ -602,13 +717,8 @@ function SettingsPanel({ account, onSaved, onClose }) {
   };
 
   return (
-    <div style={{ marginTop: 18, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 className="osw" style={{ fontSize: 17, textTransform: "uppercase", margin: 0 }}>Definições</h2>
-        <button type="button" style={ghostBtn} onClick={onClose}><XIcon size={14} /> Fechar</button>
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 26, gap: 8, flexWrap: "wrap" }}>
+    <div style={{ marginTop: 18, background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 22 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 0, gap: 8, flexWrap: "wrap" }}>
         <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: 0 }}>Templates</h3>
         {PROFILE_PRESETS.map((p) => (
           <button key={p.id} type="button" style={ghostBtn} onClick={() => set({ ...p.profile, nichosText: p.profile.nichos.join(", ") })}>

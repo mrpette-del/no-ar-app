@@ -17,7 +17,7 @@ const PLATFORMS = [
 
 const pill = { fontSize: 12, padding: "8px 16px", borderRadius: 20, cursor: "pointer" };
 
-export default function ConnectAccounts({ account, onSaved, onRefresh, onContinue }) {
+export default function ConnectAccounts({ account, onSaved, onRefresh, onContinue, embedded = false }) {
   const [networks, setNetworks] = useState(account.profile.networks);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState({});
@@ -73,9 +73,9 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
   };
 
   return (
-    <div style={{ background: "#09070B", color: "#FFF8F5", minHeight: "100vh", fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px" }}>
+    <div style={embedded ? { color: "#FFF8F5", fontFamily: "'IBM Plex Sans', sans-serif" } : { background: "#09070B", color: "#FFF8F5", minHeight: "100vh", fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px" }}>
       <style>{`.osw { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }`}</style>
-      <div style={{ maxWidth: 480, margin: "0 auto" }}>
+      <div style={{ maxWidth: embedded ? 640 : 480, margin: embedded ? 0 : "0 auto" }}>
         <h2 className="osw" style={{ fontSize: 24, textTransform: "uppercase", marginTop: 0, marginBottom: 6 }}>Liga as tuas redes</h2>
         <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 24 }}>
           Liga as contas onde a app vai publicar por ti. Podes ligar só uma, ou todas.
@@ -122,7 +122,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
 
         <button type="button" onClick={onContinue} className="osw"
           style={{ width: "100%", marginTop: 28, padding: "14px", borderRadius: 10, border: "none", background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", color: "#09070B", fontSize: 15, fontWeight: 700, textTransform: "uppercase", cursor: "pointer" }}>
-          {usable > 0 ? "Continuar" : "Continuar sem ligar agora"}
+          {embedded ? "Concluído" : usable > 0 ? "Continuar" : "Continuar sem ligar agora"}
         </button>
       </div>
     </div>

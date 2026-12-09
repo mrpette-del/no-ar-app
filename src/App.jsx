@@ -3,7 +3,8 @@ import {
   Upload, Music2, MessageSquareText, CalendarClock, Radio, ChevronRight, ChevronLeft,
   Check, Loader2, Image as ImageIcon, Video as VideoIcon, Play,
   Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Sparkles, Clock, RefreshCw,
-  Instagram, SlidersHorizontal, RotateCw, Crop, Facebook, Youtube, Link2, X as XIcon
+  Instagram, SlidersHorizontal, RotateCw, Crop, Facebook, Youtube, Link2, X as XIcon,
+  LayoutDashboard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
@@ -144,6 +145,15 @@ function filterString(edit) {
   return `brightness(${edit.brightness}%) contrast(${edit.contrast}%) saturate(${edit.saturation}%) hue-rotate(${edit.hue}deg) sepia(${edit.sepia})`;
 }
 
+const NAV = [
+  { id: "painel", label: "Painel", Icon: LayoutDashboard },
+  { id: "publicar", label: "Publicar", Icon: Upload },
+  { id: "agenda", label: "Agenda", Icon: CalendarClock },
+  { id: "manual", label: "Manual", Icon: Wand2 },
+  { id: "redes", label: "Redes", Icon: Link2 },
+  { id: "definicoes", label: "Templates", Icon: LayoutTemplate },
+];
+
 export default function App() {
   const [session, setSession] = useState(undefined); // undefined = a verificar, null = sem sessão
   const [recovery, setRecovery] = useState(false);
@@ -158,7 +168,7 @@ export default function App() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  const [mode, setMode] = useState("auto"); // "auto" = Modo Automático, "manual" = passo a passo
+  const [view, setView] = useState("painel"); // painel | publicar | manual | agenda | redes | definicoes
 
   const [step, setStep] = useState(1);
   const [mediaFile, setMediaFile] = useState(null);
@@ -324,8 +334,35 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
         @keyframes tallyPulse { 0%,100% { box-shadow: 0 0 8px 2px rgba(255,59,92,0.7); } 50% { box-shadow: 0 0 16px 6px rgba(255,59,92,0.9); } }
         input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #FF3B5C; cursor: pointer; }
         .nuar-theme { background: radial-gradient(ellipse at 12% 0%, rgba(255,83,65,.11), transparent 34%), radial-gradient(ellipse at 88% 0%, rgba(208,24,124,.10), transparent 30%), #09070B !important; }
-        .nuar-theme header { background: rgba(13,9,16,.88); backdrop-filter: blur(18px); position: sticky; top: 0; z-index: 20; }
-        .nuar-theme header img { width: 48px !important; height: 48px !important; object-fit: cover; border-radius: 13px !important; box-shadow: 0 0 24px rgba(255,75,78,.18); }
+        .nx-side { position: fixed; inset: 0 auto 0 0; width: 236px; padding: 22px 16px; display: flex; flex-direction: column; gap: 14px; background: rgba(13,9,16,.92); border-right: 1px solid rgba(255,255,255,.07); z-index: 30; backdrop-filter: blur(18px); }
+        .nx-brand img { width: 56px; height: 56px; border-radius: 15px; box-shadow: 0 0 26px rgba(255,75,78,.22); display: block; }
+        .nx-cta { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 14px; border: none; border-radius: 12px; cursor: pointer; font: 600 14px 'IBM Plex Sans', sans-serif; color: #160910; background: linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%); box-shadow: 0 8px 24px rgba(255,58,91,.28); }
+        .nx-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+        .nx-item { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 11px; border: none; background: transparent; color: #A99CAD; cursor: pointer; font: 500 14px 'IBM Plex Sans', sans-serif; text-align: left; }
+        .nx-item:hover { background: rgba(255,255,255,.05); color: #FFF8F5; }
+        .nx-item.on { background: rgba(255,59,92,.13); color: #FFF8F5; box-shadow: inset 3px 0 0 #FF3B5C; }
+        .nx-logout { margin-top: auto; }
+        .nx-top { display: none; }
+        .nx-main { margin-left: 236px; min-height: 100vh; }
+        @media (max-width: 1023px) {
+          .nx-side { width: 76px; align-items: center; padding: 18px 10px; }
+          .nx-label { display: none; }
+          .nx-cta { width: 52px; height: 52px; padding: 0; }
+          .nx-item { padding: 13px; }
+          .nx-main { margin-left: 76px; }
+        }
+        @media (max-width: 639px) {
+          .nx-side { inset: auto 0 0 0; width: auto; height: 64px; flex-direction: row; align-items: center; justify-content: space-around; padding: 6px 8px; gap: 0; border-right: none; border-top: 1px solid rgba(255,255,255,.09); }
+          .nx-brand, .nx-logout { display: none; }
+          .nx-nav { flex-direction: row; margin: 0; gap: 0; flex: 1; justify-content: space-around; }
+          .nx-cta { position: absolute; right: 14px; bottom: 78px; width: 56px; height: 56px; border-radius: 50%; }
+          .nx-item { padding: 10px; }
+          .nx-item.on { box-shadow: none; }
+          .nx-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; position: sticky; top: 0; z-index: 20; background: rgba(13,9,16,.9); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255,255,255,.07); }
+          .nx-top img { width: 38px; height: 38px; border-radius: 11px; }
+          .nx-main { margin-left: 0; padding-bottom: 150px; }
+        }
+        .nx-iconbtn { background: none; border: none; color: #A99CAD; cursor: pointer; padding: 8px; }
         .nuar-theme button { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
         .nuar-theme button:not(:disabled):hover { transform: translateY(-1px); }
         .nuar-theme button[style*="linear-gradient"] { color: #160910 !important; box-shadow: 0 7px 22px rgba(255,58,91,.18); }
@@ -339,78 +376,40 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
         .nuar-theme .noar-pipeline { padding: 18px 12px !important; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; background: rgba(24,16,29,.72); }
         .nuar-theme .noar-pipeline > div[style*="position: absolute"] { border-radius: 10px; }
         @media (max-width: 720px) {
-          .nuar-theme header { padding: 12px 14px !important; }
-          .nuar-theme header > div { gap: 8px !important; }
           .nuar-theme .noar-grid { padding-top: 20px !important; }
         }
       `}</style>
 
-      {/* HEADER */}
-      <header
-        style={{
-          borderBottom: "1px solid rgba(255,255,255,0.08)",
-          padding: "16px clamp(16px, 3vw, 40px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 10, height: 10, borderRadius: "50%",
-              background: published ? "#FF3B5C" : "#403244",
-              animation: published ? "tallyPulse 1.6s ease-in-out infinite" : "none",
-            }}
-          />
-          <img src="/nuar-logo.png" alt="Logo" style={{ width: 40, height: 40, borderRadius: 9, display: "block" }} />
-          <span className="noar-tagline" style={{ color: "#A99CAD", fontSize: 13, marginLeft: 6 }}>
-            gestão de conteúdo para redes sociais
-          </span>
-          <div style={{ display: "flex", gap: 6, marginLeft: 14 }}>
-            {[["auto", "Automático"], ["manual", "Manual"]].map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setMode(id)}
-                className="osw"
-                style={{
-                  padding: "5px 12px", borderRadius: 999, fontSize: 12, textTransform: "uppercase", cursor: "pointer",
-                  background: mode === id ? "#FF3B5C" : "transparent",
-                  color: mode === id ? "#09070B" : "#A99CAD",
-                  border: mode === id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.16)",
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      {/* NAVEGAÇÃO LATERAL (computador/tablet) e barra inferior (telemóvel) */}
+      <aside className="nx-side">
+        <div className="nx-brand">
+          <img src="/nuar-logo.png" alt="NUAR" />
         </div>
-        <div style={{ fontSize: 12, color: "#A99CAD", display: "flex", alignItems: "center", gap: 14 }}>
-          {published ? <span style={{ color: "#FF3B5C" }} className="osw">● NO AR</span> : "em estúdio"}
-          <button
-            type="button"
-            onClick={() => setAccountsScreenDone(false)}
-            style={{ background: "none", border: "none", color: "#A99CAD", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
-          >
-            Contas ligadas
-          </button>
-          <button
-            type="button"
-            onClick={() => supabase.auth.signOut()}
-            style={{ background: "none", border: "none", color: "#A99CAD", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
-          >
-            Terminar sessão
-          </button>
-        </div>
+        <button type="button" className="nx-cta" onClick={() => setView("publicar")}>
+          <Plus size={18} /> <span className="nx-label">Nova publicação</span>
+        </button>
+        <nav className="nx-nav">
+          {NAV.map(({ id, label, Icon }) => (
+            <button key={id} type="button" onClick={() => setView(id)} className={view === id ? "nx-item on" : "nx-item"} aria-label={label}>
+              <Icon size={20} /> <span className="nx-label">{label}</span>
+            </button>
+          ))}
+        </nav>
+        <button type="button" className="nx-item nx-logout" onClick={() => supabase.auth.signOut()} aria-label="Terminar sessão">
+          <LogOut size={20} /> <span className="nx-label">Terminar sessão</span>
+        </button>
+      </aside>
+
+      <header className="nx-top">
+        <img src="/nuar-logo.png" alt="NUAR" />
+        <button type="button" onClick={() => supabase.auth.signOut()} aria-label="Terminar sessão" className="nx-iconbtn"><LogOut size={20} /></button>
       </header>
 
-      {mode === "auto" && <AutoMode key={session.user.id} user={session.user} />}
+      <main className="nx-main">
+      <AutoMode key={session.user.id} user={session.user} view={view} onNavigate={setView} hidden={view === "manual"} />
 
       {/* MAIN GRID (modo manual) */}
-      {mode === "manual" && (
+      {view === "manual" && (
       <div
         style={{
           maxWidth: 1180, margin: "0 auto", padding: "28px 24px 80px",
@@ -486,6 +485,8 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
         </div>
       </div>
       )}
+
+      </main>
 
       <style>{`
         @media (max-width: 980px) {
