@@ -41,3 +41,4 @@ Sem ela, só tu e os testadores que adicionares conseguem ligar o Instagram.
 ## 6. Ainda não suportado
 Carrosséis, Stories, música, escolher o horário de cada post individualmente, e publicar noutras redes
 (TikTok, YouTube). O modo Manual antigo continua no ecrã mas é só uma demonstração.
+
