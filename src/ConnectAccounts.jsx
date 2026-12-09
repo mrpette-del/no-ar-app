@@ -10,9 +10,9 @@ const PLATFORMS = [
   { id: "tiktok", label: "TikTok", letter: "Tt", color: "#25F4EE", note: "Só vídeos. Até o TikTok aprovar a app, ficam privados (só tu os vês)." },
   { id: "linkedin", label: "LinkedIn", letter: "in", color: "#0A66C2", soon: true },
   { id: "youtube", label: "YouTube", icon: Youtube, color: "#FF0000", soon: true },
-  { id: "x", label: "X", icon: XIcon, color: "#F1F0EC", soon: true },
+  { id: "x", label: "X", icon: XIcon, color: "#FFF8F5", soon: true },
   { id: "google-business", label: "Google Business", letter: "G", color: "#4285F4", soon: true },
-  { id: "threads", label: "Threads", letter: "@", color: "#F1F0EC", soon: true },
+  { id: "threads", label: "Threads", letter: "@", color: "#FFF8F5", soon: true },
 ];
 
 const pill = { fontSize: 12, padding: "8px 16px", borderRadius: 20, cursor: "pointer" };
@@ -64,20 +64,20 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
 
   const statusOf = (p) => {
     const c = conns[p.id];
-    if (!c) return { text: "Em breve", color: "#565C66" };
+    if (!c) return { text: "Em breve", color: "#766A7B" };
     if (c.connected && !c.needsReconnect) {
       const who = p.id === "instagram" ? c.username && `@${c.username}` : p.id === "facebook" ? c.pageName : c.displayName;
       return { text: `Ligado${who ? ` · ${who}` : ""}`, color: "#8FD19E" };
     }
-    return c.needsReconnect ? { text: "A ligação expirou", color: "#FF8A65" } : { text: "Não ligado", color: "#8B92A0" };
+    return c.needsReconnect ? { text: "A ligação expirou", color: "#FF8A65" } : { text: "Não ligado", color: "#A99CAD" };
   };
 
   return (
-    <div style={{ background: "#17181B", color: "#F1F0EC", minHeight: "100vh", fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px" }}>
+    <div style={{ background: "#09070B", color: "#FFF8F5", minHeight: "100vh", fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px" }}>
       <style>{`.osw { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }`}</style>
       <div style={{ maxWidth: 480, margin: "0 auto" }}>
         <h2 className="osw" style={{ fontSize: 24, textTransform: "uppercase", marginTop: 0, marginBottom: 6 }}>Liga as tuas redes</h2>
-        <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 24 }}>
+        <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 24 }}>
           Liga as contas onde a app vai publicar por ti. Podes ligar só uma, ou todas.
         </p>
 
@@ -88,24 +88,24 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
             const ok = c && c.connected && !c.needsReconnect;
             const st = statusOf(p);
             return (
-              <div key={p.id} style={{ background: "#1F2226", border: ok ? "1px solid rgba(232,64,42,0.4)" : "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 14, opacity: p.soon ? 0.55 : 1 }}>
+              <div key={p.id} style={{ background: "#17111D", border: ok ? "1px solid rgba(232,64,42,0.4)" : "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 14, opacity: p.soon ? 0.55 : 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <div style={{ width: 38, height: 38, minWidth: 38, borderRadius: "50%", background: p.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {Icon ? <Icon size={18} color="#17181B" /> : <span className="osw" style={{ color: "#17181B", fontSize: 13, fontWeight: 700 }}>{p.letter}</span>}
+                    {Icon ? <Icon size={18} color="#09070B" /> : <span className="osw" style={{ color: "#09070B", fontSize: 13, fontWeight: 700 }}>{p.letter}</span>}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>{p.label}</div>
                     <div style={{ fontSize: 12, color: st.color }}>{st.text}</div>
                   </div>
                   {!p.soon && (ok ? (
-                    <button type="button" onClick={() => disconnect(p.id)} style={{ ...pill, background: "transparent", border: "1px solid rgba(255,255,255,0.18)", color: "#8B92A0" }}>Desligar</button>
+                    <button type="button" onClick={() => disconnect(p.id)} style={{ ...pill, background: "transparent", border: "1px solid rgba(255,255,255,0.18)", color: "#A99CAD" }}>Desligar</button>
                   ) : (
-                    <button type="button" onClick={() => connect(p.id)} className="osw" style={{ ...pill, background: "#E8402A", border: "none", color: "#17181B", fontWeight: 600, textTransform: "uppercase" }}>
+                    <button type="button" onClick={() => connect(p.id)} className="osw" style={{ ...pill, background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", border: "none", color: "#09070B", fontWeight: 600, textTransform: "uppercase" }}>
                       {busy === p.id ? "A abrir…" : c?.needsReconnect ? "Religar" : "Ligar"}
                     </button>
                   ))}
                 </div>
-                {!p.soon && <p style={{ color: "#8B92A0", fontSize: 12, margin: "10px 0 0" }}>{p.note}</p>}
+                {!p.soon && <p style={{ color: "#A99CAD", fontSize: 12, margin: "10px 0 0" }}>{p.note}</p>}
                 {errors[p.id] && <p style={{ color: "#FF8A65", fontSize: 12, margin: "8px 0 0" }}>{errors[p.id]}</p>}
                 {ok && (
                   <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 10 }}>
@@ -121,7 +121,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
         {message && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 14 }}>{message}</div>}
 
         <button type="button" onClick={onContinue} className="osw"
-          style={{ width: "100%", marginTop: 28, padding: "14px", borderRadius: 10, border: "none", background: "#E8402A", color: "#17181B", fontSize: 15, fontWeight: 700, textTransform: "uppercase", cursor: "pointer" }}>
+          style={{ width: "100%", marginTop: 28, padding: "14px", borderRadius: 10, border: "none", background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", color: "#09070B", fontSize: 15, fontWeight: 700, textTransform: "uppercase", cursor: "pointer" }}>
           {usable > 0 ? "Continuar" : "Continuar sem ligar agora"}
         </button>
       </div>

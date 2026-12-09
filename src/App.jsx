@@ -9,13 +9,13 @@ import AutoMode from "./AutoMode.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
 /* ---------- design tokens ----------
-  bg deep:    #17181B   (sala de controlo, tom suavizado)
-  bg panel:   #1F2226
-  bg raised:  #262A30
-  signal red: #E8402A   (luz "no ar")
-  amber:      #FFB020   (tally secundário)
-  steel:      #8B92A0
-  warm text:  #F1F0EC
+  bg deep:    #09070B   (sala de controlo, tom suavizado)
+  bg panel:   #17111D
+  bg raised:  #241827
+  signal red: #FF3B5C   (luz "no ar")
+  amber:      #FFB21A   (tally secundário)
+  steel:      #A99CAD
+  warm text:  #FFF8F5
   hairline:   rgba(255,255,255,0.08)
 ------------------------------------- */
 
@@ -290,7 +290,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
 
   if (session === undefined && supabaseConfigured) {
     return (
-      <div style={{ background: "#17181B", color: "#8B92A0", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'IBM Plex Sans', sans-serif" }}>
+      <div style={{ background: "#09070B", color: "#A99CAD", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'IBM Plex Sans', sans-serif" }}>
         A carregar…
       </div>
     );
@@ -306,9 +306,10 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
 
   return (
     <div
+      className="nuar-theme"
       style={{
-        background: "#17181B",
-        color: "#F1F0EC",
+        background: "#09070B",
+        color: "#FFF8F5",
         minHeight: "100vh",
         overflowX: "hidden",
         fontFamily: "'IBM Plex Sans', sans-serif",
@@ -317,18 +318,38 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
         .osw { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }
-        ::selection { background: #E8402A; color: #0F1115; }
-        input[type="text"]::placeholder, textarea::placeholder { color: #565C66; }
+        ::selection { background: #FF3B5C; color: #09070B; }
+        input[type="text"]::placeholder, textarea::placeholder { color: #766A7B; }
         @keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
         @keyframes tallyPulse { 0%,100% { box-shadow: 0 0 8px 2px rgba(232,64,42,0.7); } 50% { box-shadow: 0 0 16px 6px rgba(232,64,42,0.9); } }
-        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #E8402A; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #FF3B5C; cursor: pointer; }
+        .nuar-theme { background: radial-gradient(ellipse at 12% 0%, rgba(255,83,65,.11), transparent 34%), radial-gradient(ellipse at 88% 0%, rgba(208,24,124,.10), transparent 30%), #09070B !important; }
+        .nuar-theme header { background: rgba(13,9,16,.88); backdrop-filter: blur(18px); position: sticky; top: 0; z-index: 20; }
+        .nuar-theme header img { width: 48px !important; height: 48px !important; object-fit: cover; border-radius: 13px !important; box-shadow: 0 0 24px rgba(255,75,78,.18); }
+        .nuar-theme button { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+        .nuar-theme button:not(:disabled):hover { transform: translateY(-1px); }
+        .nuar-theme button[style*="linear-gradient"] { color: #160910 !important; box-shadow: 0 7px 22px rgba(255,58,91,.18); }
+        .nuar-theme input, .nuar-theme textarea, .nuar-theme select { border-radius: 11px !important; }
+        .nuar-auto { animation: nuarEnter .45s ease both; }
+        @keyframes nuarEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .nuar-auto button { border-radius: 11px !important; }
+        .nuar-auto button[style*="linear-gradient"] { box-shadow: 0 8px 26px rgba(255,58,91,.2); }
+        .nuar-auto img, .nuar-auto video { border-radius: 12px; }
+        .nuar-theme .noar-grid { max-width: 1440px !important; padding-top: 34px !important; column-gap: 28px !important; }
+        .nuar-theme .noar-pipeline { padding: 18px 12px !important; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; background: rgba(24,16,29,.72); }
+        .nuar-theme .noar-pipeline > div[style*="position: absolute"] { border-radius: 10px; }
+        @media (max-width: 720px) {
+          .nuar-theme header { padding: 12px 14px !important; }
+          .nuar-theme header > div { gap: 8px !important; }
+          .nuar-theme .noar-grid { padding-top: 20px !important; }
+        }
       `}</style>
 
       {/* HEADER */}
       <header
         style={{
           borderBottom: "1px solid rgba(255,255,255,0.08)",
-          padding: "20px 24px",
+          padding: "16px clamp(16px, 3vw, 40px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -340,12 +361,12 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
           <div
             style={{
               width: 10, height: 10, borderRadius: "50%",
-              background: published ? "#E8402A" : "#3A3E46",
+              background: published ? "#FF3B5C" : "#403244",
               animation: published ? "tallyPulse 1.6s ease-in-out infinite" : "none",
             }}
           />
-          <img src="/icon-192.png" alt="Logo" style={{ width: 40, height: 40, borderRadius: 9, display: "block" }} />
-          <span className="noar-tagline" style={{ color: "#8B92A0", fontSize: 13, marginLeft: 6 }}>
+          <img src="/nuar-logo.png" alt="Logo" style={{ width: 40, height: 40, borderRadius: 9, display: "block" }} />
+          <span className="noar-tagline" style={{ color: "#A99CAD", fontSize: 13, marginLeft: 6 }}>
             gestão de conteúdo para redes sociais
           </span>
           <div style={{ display: "flex", gap: 6, marginLeft: 14 }}>
@@ -357,9 +378,9 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
                 className="osw"
                 style={{
                   padding: "5px 12px", borderRadius: 999, fontSize: 12, textTransform: "uppercase", cursor: "pointer",
-                  background: mode === id ? "#E8402A" : "transparent",
-                  color: mode === id ? "#0F1115" : "#8B92A0",
-                  border: mode === id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.16)",
+                  background: mode === id ? "#FF3B5C" : "transparent",
+                  color: mode === id ? "#09070B" : "#A99CAD",
+                  border: mode === id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.16)",
                 }}
               >
                 {label}
@@ -367,19 +388,19 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
             ))}
           </div>
         </div>
-        <div style={{ fontSize: 12, color: "#8B92A0", display: "flex", alignItems: "center", gap: 14 }}>
-          {published ? <span style={{ color: "#E8402A" }} className="osw">● NO AR</span> : "em estúdio"}
+        <div style={{ fontSize: 12, color: "#A99CAD", display: "flex", alignItems: "center", gap: 14 }}>
+          {published ? <span style={{ color: "#FF3B5C" }} className="osw">● NO AR</span> : "em estúdio"}
           <button
             type="button"
             onClick={() => setAccountsScreenDone(false)}
-            style={{ background: "none", border: "none", color: "#8B92A0", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
+            style={{ background: "none", border: "none", color: "#A99CAD", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
           >
             Contas ligadas
           </button>
           <button
             type="button"
             onClick={() => supabase.auth.signOut()}
-            style={{ background: "none", border: "none", color: "#8B92A0", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
+            style={{ background: "none", border: "none", color: "#A99CAD", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: 0 }}
           >
             Terminar sessão
           </button>
@@ -440,7 +461,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
                 style={{
                   display: "flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8,
                   background: "transparent", border: "1px solid rgba(255,255,255,0.14)",
-                  color: step === 1 ? "#4A4E56" : "#F1F0EC", cursor: step === 1 ? "default" : "pointer", fontSize: 14,
+                  color: step === 1 ? "#65576B" : "#FFF8F5", cursor: step === 1 ? "default" : "pointer", fontSize: 14,
                 }}
               >
                 <ChevronLeft size={16} /> Voltar
@@ -449,8 +470,8 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
                 onClick={goNext} disabled={!canNext} className="osw"
                 style={{
                   display: "flex", alignItems: "center", gap: 6, padding: "10px 22px", borderRadius: 8,
-                  background: canNext ? "#E8402A" : "#2A2E36",
-                  border: "none", color: canNext ? "#0F1115" : "#6A6E76",
+                  background: canNext ? "#FF3B5C" : "#2A2E36",
+                  border: "none", color: canNext ? "#09070B" : "#8B7D90",
                   cursor: canNext ? "pointer" : "default", fontSize: 14, fontWeight: 600, textTransform: "uppercase",
                 }}
               >
@@ -501,7 +522,7 @@ function VerticalPipeline({ step, setStep }) {
       <div
         style={{
           position: "absolute", top: 17, left: 17, width: 2,
-          background: "linear-gradient(180deg, #E8402A, #FFB020)",
+          background: "linear-gradient(180deg, #FF3B5C, #FFB21A)",
           height: `calc(${progressPct}% * ${(STAGES.length - 1) / STAGES.length})`,
           zIndex: 0, transition: "height 0.4s ease",
         }}
@@ -524,19 +545,19 @@ function VerticalPipeline({ step, setStep }) {
               style={{
                 width: 34, height: 34, minWidth: 34, borderRadius: "50%",
                 display: "flex", alignItems: "center", justifyContent: "center",
-                background: active || done ? "#E8402A" : "#1F2226",
+                background: active || done ? "#FF3B5C" : "#17111D",
                 border: active || done ? "none" : "1px solid rgba(255,255,255,0.16)",
                 boxShadow: active ? "0 0 0 4px rgba(232,64,42,0.18)" : "none",
                 transition: "all 0.3s ease",
               }}
             >
-              {done ? <Check size={15} color="#0F1115" /> : <Icon size={15} color={active ? "#0F1115" : "#8B92A0"} />}
+              {done ? <Check size={15} color="#09070B" /> : <Icon size={15} color={active ? "#09070B" : "#A99CAD"} />}
             </div>
             <span
               className="osw noar-pipeline-label"
               style={{
                 fontSize: 12, textTransform: "uppercase", whiteSpace: "nowrap",
-                color: active ? "#F1F0EC" : "#8B92A0", fontWeight: active ? 600 : 400,
+                color: active ? "#FFF8F5" : "#A99CAD", fontWeight: active ? 600 : 400,
               }}
             >
               {String(s.id).padStart(2, "0")} {s.label}
@@ -553,15 +574,15 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Carregar imagem/vídeo</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 20 }}>Escolhe o ficheiro e a plataforma de destino.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 20 }}>Escolhe o ficheiro e a plataforma de destino.</p>
 
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
         style={{
-          borderRadius: 12, background: dragOver ? "rgba(232,64,42,0.06)" : "#1F2226",
-          border: `1px solid ${dragOver ? "#E8402A" : "rgba(255,255,255,0.1)"}`,
+          borderRadius: 12, background: dragOver ? "rgba(232,64,42,0.06)" : "#17111D",
+          border: `1px solid ${dragOver ? "#FF3B5C" : "rgba(255,255,255,0.1)"}`,
           padding: mediaURL ? 20 : 40, textAlign: "center", transition: "all 0.2s ease",
         }}
       >
@@ -571,7 +592,7 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
               <span
                 className="osw"
                 style={{
-                  fontSize: 10.5, textTransform: "uppercase", color: "#FFB020",
+                  fontSize: 10.5, textTransform: "uppercase", color: "#FFB21A",
                   border: "1px solid rgba(255,176,32,0.4)", borderRadius: 20, padding: "3px 10px",
                 }}
               >
@@ -587,7 +608,7 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
               htmlFor="no-ar-media-input"
               style={{
                 display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 600,
-                color: "#E8402A", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer",
+                color: "#FF3B5C", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer",
               }}
             >
               <ImageIcon size={13} /> Escolher outra da galeria
@@ -599,14 +620,14 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
             className="osw"
             style={{
               display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600,
-              textTransform: "uppercase", color: "#0F1115", background: "#E8402A",
+              textTransform: "uppercase", color: "#09070B", background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)",
               padding: "12px 22px", borderRadius: 8, cursor: "pointer",
             }}
           >
             <Upload size={16} /> Carregar ficheiro
           </label>
         )}
-        {!mediaURL && <div style={{ fontSize: 12, color: "#8B92A0", marginTop: 10 }}>JPG, PNG, MP4 — até 200MB</div>}
+        {!mediaURL && <div style={{ fontSize: 12, color: "#A99CAD", marginTop: 10 }}>JPG, PNG, MP4 — até 200MB</div>}
         <input
           id="no-ar-media-input"
           ref={fileInputRef}
@@ -634,7 +655,7 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
     return (
       <div>
         <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Edição</h2>
-        <p style={{ color: "#8B92A0", fontSize: 14 }}>Carrega primeiro uma imagem ou vídeo no passo anterior.</p>
+        <p style={{ color: "#A99CAD", fontSize: 14 }}>Carrega primeiro uma imagem ou vídeo no passo anterior.</p>
       </div>
     );
   }
@@ -642,7 +663,7 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Edição</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 20 }}>Ajusta o enquadramento e a cor antes de continuar.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 20 }}>Ajusta o enquadramento e a cor antes de continuar.</p>
 
       <div
         style={{
@@ -659,16 +680,16 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
       </div>
 
       <div style={{ marginBottom: 20 }}>
-        <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#8B92A0" }}>Filtro</span>
+        <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#A99CAD" }}>Filtro</span>
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           {EDIT_PRESETS.map((p) => (
             <button
               key={p.id} onClick={() => applyPreset(p)}
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13,
-                border: edit.preset === p.id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
-                background: edit.preset === p.id ? "rgba(232,64,42,0.1)" : "#1F2226",
-                color: edit.preset === p.id ? "#F1F0EC" : "#8B92A0", cursor: "pointer",
+                border: edit.preset === p.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
+                background: edit.preset === p.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                color: edit.preset === p.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
               {p.label}
@@ -678,8 +699,8 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
       </div>
 
       <div style={{ marginBottom: 20 }}>
-        <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#8B92A0" }}>
-          Enquadramento {recommendedAspect && <span style={{ textTransform: "none", color: "#FFB020", fontWeight: 400 }}>· {recommendedAspect} recomendado para esta plataforma</span>}
+        <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#A99CAD" }}>
+          Enquadramento {recommendedAspect && <span style={{ textTransform: "none", color: "#FFB21A", fontWeight: 400 }}>· {recommendedAspect} recomendado para esta plataforma</span>}
         </span>
         <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
           {ASPECTS.map((a) => (
@@ -687,9 +708,9 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
               key={a.id} onClick={() => setEdit((e) => ({ ...e, aspect: a.id }))}
               style={{
                 display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 20, fontSize: 13,
-                border: edit.aspect === a.id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
-                background: edit.aspect === a.id ? "rgba(232,64,42,0.1)" : "#1F2226",
-                color: edit.aspect === a.id ? "#F1F0EC" : "#8B92A0", cursor: "pointer",
+                border: edit.aspect === a.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
+                background: edit.aspect === a.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                color: edit.aspect === a.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
               <Crop size={12} /> {a.label}{a.id === recommendedAspect ? " ★" : ""}
@@ -699,7 +720,7 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
             onClick={() => setEdit((e) => ({ ...e, rotate: (e.rotate + 90) % 360 }))}
             style={{
               display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 20, fontSize: 13,
-              border: "1px solid rgba(255,255,255,0.14)", background: "#1F2226", color: "#8B92A0", cursor: "pointer",
+              border: "1px solid rgba(255,255,255,0.14)", background: "#17111D", color: "#A99CAD", cursor: "pointer",
             }}
           >
             <RotateCw size={12} /> Rodar
@@ -719,14 +740,14 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
 function SliderRow({ label, value, min, max, onChange }) {
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#8B92A0", marginBottom: 6 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#A99CAD", marginBottom: 6 }}>
         <span className="osw" style={{ textTransform: "uppercase" }}>{label}</span>
         <span>{value}%</span>
       </div>
       <input
         type="range" min={min} max={max} value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: "100%", accentColor: "#E8402A" }}
+        style={{ width: "100%", accentColor: "#FF3B5C" }}
       />
     </div>
   );
@@ -737,32 +758,32 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Legenda</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 18 }}>Dá contexto, escolhe o tom, e gera — ou escreve a tua.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 18 }}>Dá contexto, escolhe o tom, e gera — ou escreve a tua.</p>
 
       <div style={{ marginBottom: 16 }}>
-        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#8B92A0" }}>Sobre o teu negócio / conteúdo</span>
+        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Sobre o teu negócio / conteúdo</span>
         <input
           type="text" value={category} onChange={(e) => setCategory(e.target.value)}
           placeholder="ex: café de especialidade em Lisboa, estúdio de yoga, loja de roupa vintage…"
           style={{
-            width: "100%", marginTop: 8, background: "#1F2226", border: "1px solid rgba(255,255,255,0.14)",
-            borderRadius: 8, padding: "12px 14px", color: "#F1F0EC", fontSize: 14,
+            width: "100%", marginTop: 8, background: "#17111D", border: "1px solid rgba(255,255,255,0.14)",
+            borderRadius: 8, padding: "12px 14px", color: "#FFF8F5", fontSize: 14,
             fontFamily: "'IBM Plex Sans', sans-serif",
           }}
         />
       </div>
 
       <div style={{ marginBottom: 18 }}>
-        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#8B92A0" }}>Tom de voz</span>
+        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Tom de voz</span>
         <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
           {TONES.map((t) => (
             <button
               key={t.id} onClick={() => setTone(t.id)}
               style={{
                 padding: "8px 16px", borderRadius: 20, fontSize: 13,
-                border: tone === t.id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
-                background: tone === t.id ? "rgba(232,64,42,0.1)" : "#1F2226",
-                color: tone === t.id ? "#F1F0EC" : "#8B92A0", cursor: "pointer",
+                border: tone === t.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
+                background: tone === t.id ? "rgba(232,64,42,0.1)" : "#17111D",
+                color: tone === t.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
               }}
             >
               {t.label}
@@ -775,7 +796,7 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
         onClick={onGenerate} disabled={loading || !hasMedia} className="osw"
         style={{
           display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 8,
-          background: "#262A30", border: "1px solid rgba(232,64,42,0.4)", color: "#E8402A",
+          background: "#241827", border: "1px solid rgba(232,64,42,0.4)", color: "#FF3B5C",
           cursor: loading ? "default" : "pointer", fontSize: 13, textTransform: "uppercase", marginBottom: 18,
         }}
       >
@@ -792,9 +813,9 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
               key={i} onClick={() => { setCaptionIdx(i); setCustomCaption(c); }}
               style={{
                 padding: "8px 14px", borderRadius: 20, fontSize: 12,
-                border: captionIdx === i ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
+                border: captionIdx === i ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
                 background: captionIdx === i ? "rgba(232,64,42,0.1)" : "transparent",
-                color: captionIdx === i ? "#E8402A" : "#8B92A0", cursor: "pointer",
+                color: captionIdx === i ? "#FF3B5C" : "#A99CAD", cursor: "pointer",
               }}
             >
               Versão {i + 1}
@@ -807,8 +828,8 @@ function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, cust
         value={customCaption} onChange={(e) => setCustomCaption(e.target.value)}
         placeholder="A tua legenda aparece aqui — gerada ou escrita à mão." rows={8}
         style={{
-          width: "100%", background: "#1F2226", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10,
-          padding: 14, color: "#F1F0EC", fontSize: 14, lineHeight: 1.5,
+          width: "100%", background: "#17111D", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10,
+          padding: 14, color: "#FFF8F5", fontSize: 14, lineHeight: 1.5,
           fontFamily: "'IBM Plex Sans', sans-serif", resize: "vertical",
         }}
       />
@@ -822,7 +843,7 @@ function StepMusic({ mood, setMood, track, setTrack }) {
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Som</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 16 }}>Escolhe a energia do conteúdo e depois a faixa.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a energia do conteúdo e depois a faixa.</p>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
         {MOODS.map((m) => (
@@ -831,9 +852,9 @@ function StepMusic({ mood, setMood, track, setTrack }) {
             onClick={() => { setMood(m.id); setTrack(null); }}
             style={{
               padding: "8px 16px", borderRadius: 20, fontSize: 13,
-              border: mood === m.id ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.14)",
-              background: mood === m.id ? "rgba(232,64,42,0.1)" : "#1F2226",
-              color: mood === m.id ? "#F1F0EC" : "#8B92A0", cursor: "pointer",
+              border: mood === m.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
+              background: mood === m.id ? "rgba(232,64,42,0.1)" : "#17111D",
+              color: mood === m.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
             }}
           >
             {m.label}
@@ -849,18 +870,18 @@ function StepMusic({ mood, setMood, track, setTrack }) {
               key={i} onClick={() => setTrack(t)}
               style={{
                 display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 10,
-                border: active ? "1px solid #E8402A" : "1px solid rgba(255,255,255,0.1)",
-                background: active ? "rgba(232,64,42,0.08)" : "#1F2226", cursor: "pointer", textAlign: "left",
+                border: active ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.1)",
+                background: active ? "rgba(232,64,42,0.08)" : "#17111D", cursor: "pointer", textAlign: "left",
               }}
             >
-              <div style={{ width: 34, height: 34, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: active ? "#E8402A" : "#262A30" }}>
-                <Music2 size={15} color={active ? "#0F1115" : "#8B92A0"} />
+              <div style={{ width: 34, height: 34, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: active ? "#FF3B5C" : "#241827" }}>
+                <Music2 size={15} color={active ? "#09070B" : "#A99CAD"} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{t.title} <span style={{ color: "#8B92A0", fontWeight: 400 }}>· {t.artist}</span></div>
-                <div style={{ fontSize: 12, color: "#8B92A0" }}>{t.mood} · {t.bpm} bpm</div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{t.title} <span style={{ color: "#A99CAD", fontWeight: 400 }}>· {t.artist}</span></div>
+                <div style={{ fontSize: 12, color: "#A99CAD" }}>{t.mood} · {t.bpm} bpm</div>
               </div>
-              {active && <Check size={16} color="#E8402A" />}
+              {active && <Check size={16} color="#FF3B5C" />}
             </button>
           );
         })}
@@ -876,21 +897,21 @@ function StepSchedule({ schedule, setSchedule, platform }) {
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Agendar</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 20 }}>Escolhe quando isto vai para o ar.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 20 }}>Escolhe quando isto vai para o ar.</p>
 
-      <div style={{ background: "#1F2226", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, marginBottom: 18 }}>
+      <div style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <CalendarClock size={16} color="#FFB020" />
-          <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#FFB020" }}>Sugestão automática · {platformLabel}</span>
+          <CalendarClock size={16} color="#FFB21A" />
+          <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#FFB21A" }}>Sugestão automática · {platformLabel}</span>
         </div>
         <p style={{ fontSize: 13, color: "#B7BCC5", lineHeight: 1.6 }}>
-          No {platformLabel}, o alcance costuma ser maior em <b style={{ color: "#F1F0EC" }}>{rule.note}</b>. Marcámos o próximo horário ideal.
+          No {platformLabel}, o alcance costuma ser maior em <b style={{ color: "#FFF8F5" }}>{rule.note}</b>. Marcámos o próximo horário ideal.
         </p>
         <button
           onClick={() => setSchedule(nextBestSlot(platform))}
           style={{
             marginTop: 12, display: "flex", alignItems: "center", gap: 6, background: "transparent",
-            border: "1px solid rgba(255,255,255,0.14)", color: "#F1F0EC", borderRadius: 8,
+            border: "1px solid rgba(255,255,255,0.14)", color: "#FFF8F5", borderRadius: 8,
             padding: "8px 14px", fontSize: 12, cursor: "pointer",
           }}
         >
@@ -898,20 +919,20 @@ function StepSchedule({ schedule, setSchedule, platform }) {
         </button>
       </div>
 
-      <label className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#8B92A0" }}>Data e hora de publicação</label>
+      <label className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Data e hora de publicação</label>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-        <Clock size={16} color="#E8402A" />
+        <Clock size={16} color="#FF3B5C" />
         <input
           type="datetime-local" value={toLocalInputValue(schedule)}
           onChange={(e) => setSchedule(new Date(e.target.value))}
           style={{
-            background: "#1F2226", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8,
-            padding: "10px 12px", color: "#F1F0EC", fontSize: 14, colorScheme: "dark",
+            background: "#17111D", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8,
+            padding: "10px 12px", color: "#FFF8F5", fontSize: 14, colorScheme: "dark",
           }}
         />
       </div>
-      <p style={{ fontSize: 13, color: "#8B92A0", marginTop: 14 }}>
-        Vai para o ar: <b style={{ color: "#F1F0EC" }}>{formatPtDate(schedule)}</b>
+      <p style={{ fontSize: 13, color: "#A99CAD", marginTop: 14 }}>
+        Vai para o ar: <b style={{ color: "#FFF8F5" }}>{formatPtDate(schedule)}</b>
       </p>
     </div>
   );
@@ -924,9 +945,9 @@ function StepReady({ mediaType, caption, track, schedule, platform, edit, publis
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Pronto a ir ao ar</h2>
-      <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 20 }}>Revê tudo à direita e confirma o agendamento.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 20 }}>Revê tudo à direita e confirma o agendamento.</p>
 
-      <div style={{ background: "#1F2226", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <Row icon={mediaType === "video" ? VideoIcon : ImageIcon} label="Media" value={mediaType === "video" ? "Vídeo/Reel" : "Fotografia"} />
         <Row icon={Radio} label="Plataforma" value={platformLabel} />
         <Row icon={SlidersHorizontal} label="Edição" value={`${presetLabel} · ${edit.aspect}${edit.rotate ? ` · rodado ${edit.rotate}°` : ""}`} />
@@ -939,8 +960,8 @@ function StepReady({ mediaType, caption, track, schedule, platform, edit, publis
         onClick={onPublish} disabled={publishing || published} className="osw"
         style={{
           marginTop: 22, width: "100%", padding: "14px", borderRadius: 10,
-          background: published ? "#2E5C3E" : "#E8402A", border: "none",
-          color: published ? "#D9F2E1" : "#0F1115", fontSize: 15, fontWeight: 700, textTransform: "uppercase",
+          background: published ? "#2E5C3E" : "#FF3B5C", border: "none",
+          color: published ? "#D9F2E1" : "#09070B", fontSize: 15, fontWeight: 700, textTransform: "uppercase",
           cursor: publishing || published ? "default" : "pointer",
           display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
         }}
@@ -955,9 +976,9 @@ function StepReady({ mediaType, caption, track, schedule, platform, edit, publis
 function Row({ icon: Icon, label, value }) {
   return (
     <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-      <Icon size={16} color="#E8402A" style={{ marginTop: 2, flexShrink: 0 }} />
+      <Icon size={16} color="#FF3B5C" style={{ marginTop: 2, flexShrink: 0 }} />
       <div>
-        <div className="osw" style={{ fontSize: 11, textTransform: "uppercase", color: "#8B92A0" }}>{label}</div>
+        <div className="osw" style={{ fontSize: 11, textTransform: "uppercase", color: "#A99CAD" }}>{label}</div>
         <div style={{ fontSize: 14, marginTop: 2 }}>{value}</div>
       </div>
     </div>
@@ -972,19 +993,19 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
   return (
     <div>
       <div style={{ position: "sticky", top: 24 }}>
-        <div className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#8B92A0", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+        <div className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
           <Instagram size={13} /> Pré-visualização · {platformLabel}
         </div>
-        <div style={{ background: "#15171A", border: "6px solid #262A30", borderRadius: 32, width: "100%", maxWidth: 300, margin: "0 auto", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}>
+        <div style={{ background: "#15171A", border: "6px solid #241827", borderRadius: 32, width: "100%", maxWidth: 300, margin: "0 auto", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 12px 8px" }}>
-            <div style={{ width: 30, height: 30, borderRadius: "50%", background: "linear-gradient(135deg,#E8402A,#FFB020)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Radio size={14} color="#0F1115" />
+            <div style={{ width: 30, height: 30, borderRadius: "50%", background: "linear-gradient(135deg,#FF3B5C,#FFB21A)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Radio size={14} color="#09070B" />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600 }}>a_tua_marca</div>
-              <div style={{ fontSize: 10, color: "#8B92A0" }}>Publicação agendada</div>
+              <div style={{ fontSize: 10, color: "#A99CAD" }}>Publicação agendada</div>
             </div>
-            <MoreHorizontal size={16} color="#8B92A0" />
+            <MoreHorizontal size={16} color="#A99CAD" />
           </div>
 
           <div style={{ width: "100%", aspectRatio: ratio, background: "#1C1E22", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -1001,7 +1022,7 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
                 </>
               )
             ) : (
-              <span style={{ color: "#4A4E56", fontSize: 12 }}>o conteúdo aparece aqui</span>
+              <span style={{ color: "#65576B", fontSize: 12 }}>o conteúdo aparece aqui</span>
             )}
 
             {track && (
@@ -1022,17 +1043,17 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
 
           <div style={{ padding: "6px 12px 16px", fontSize: 12, lineHeight: 1.5, color: "#DCD8CE", whiteSpace: "pre-wrap" }}>
             {caption ? (
-              <><b style={{ color: "#F1F0EC" }}>a_tua_marca</b> {caption.length > 140 ? caption.slice(0, 140) + "…" : caption}</>
+              <><b style={{ color: "#FFF8F5" }}>a_tua_marca</b> {caption.length > 140 ? caption.slice(0, 140) + "…" : caption}</>
             ) : (
-              <span style={{ color: "#4A4E56" }}>a legenda aparece aqui</span>
+              <span style={{ color: "#65576B" }}>a legenda aparece aqui</span>
             )}
           </div>
         </div>
 
         {step >= 5 && (
-          <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#8B92A0" }}>
-            <Clock size={13} color="#FFB020" />
-            Publicação agendada: <b style={{ color: "#F1F0EC" }}>{formatPtDate(schedule)}</b>
+          <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#A99CAD" }}>
+            <Clock size={13} color="#FFB21A" />
+            Publicação agendada: <b style={{ color: "#FFF8F5" }}>{formatPtDate(schedule)}</b>
           </div>
         )}
       </div>
@@ -1063,13 +1084,13 @@ function RecoveryScreen({ onDone }) {
     if (err) setError(authMessage(err)); else onDone();
   };
   return (
-    <div style={{ background: "#17181B", color: "#F1F0EC", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'IBM Plex Sans', sans-serif" }}>
+    <div style={{ background: "#09070B", color: "#FFF8F5", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'IBM Plex Sans', sans-serif" }}>
       <form onSubmit={submit} style={{ width: "100%", maxWidth: 380 }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Nova palavra-passe</h1>
         <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Pelo menos 8 caracteres"
-          style={{ width: "100%", background: "#1F2226", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, padding: "12px 14px", color: "#F1F0EC", fontSize: 14, marginTop: 16, boxSizing: "border-box" }} />
+          style={{ width: "100%", background: "#17111D", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, padding: "12px 14px", color: "#FFF8F5", fontSize: 14, marginTop: 16, boxSizing: "border-box" }} />
         {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
-        <button type="submit" style={{ width: "100%", padding: 13, borderRadius: 8, border: "none", marginTop: 14, background: "#E8402A", color: "#17181B", fontWeight: 600, textTransform: "uppercase", cursor: "pointer" }}>Guardar</button>
+        <button type="submit" style={{ width: "100%", padding: 13, borderRadius: 8, border: "none", marginTop: 14, background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", color: "#09070B", fontWeight: 600, textTransform: "uppercase", cursor: "pointer" }}>Guardar</button>
       </form>
     </div>
   );
@@ -1147,25 +1168,25 @@ function AuthScreen() {
   };
 
   const inputStyle = {
-    width: "100%", background: "#1F2226", border: "1px solid rgba(255,255,255,0.14)",
-    borderRadius: 8, padding: "12px 14px", color: "#F1F0EC", fontSize: 14,
+    width: "100%", background: "#17111D", border: "1px solid rgba(255,255,255,0.14)",
+    borderRadius: 8, padding: "12px 14px", color: "#FFF8F5", fontSize: 14,
     fontFamily: "'IBM Plex Sans', sans-serif", marginTop: 6,
   };
-  const labelStyle = { fontSize: 12, textTransform: "uppercase", color: "#8B92A0", display: "block" };
+  const labelStyle = { fontSize: 12, textTransform: "uppercase", color: "#A99CAD", display: "block" };
   const primaryBtnStyle = {
     width: "100%", padding: "13px", borderRadius: 8, border: "none", marginTop: 6,
-    background: "#E8402A", color: "#17181B", fontSize: 14, fontWeight: 600,
+    background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", color: "#09070B", fontSize: 14, fontWeight: 600,
     textTransform: "uppercase", cursor: "pointer", letterSpacing: "0.02em",
   };
   const linkBtnStyle = {
-    background: "none", border: "none", color: "#8B92A0", fontSize: 13,
+    background: "none", border: "none", color: "#A99CAD", fontSize: 13,
     textDecoration: "underline", cursor: "pointer", padding: 0,
   };
 
   return (
     <div
       style={{
-        background: "#17181B", color: "#F1F0EC", minHeight: "100vh",
+        background: "#09070B", color: "#FFF8F5", minHeight: "100vh",
         display: "flex", alignItems: "center", justifyContent: "center",
         fontFamily: "'IBM Plex Sans', sans-serif", padding: 24,
       }}
@@ -1177,10 +1198,10 @@ function AuthScreen() {
 
       <div style={{ width: "100%", maxWidth: 360 }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
-          <img src="/icon-192.png" alt="Logo" style={{ width: 88, height: 88, borderRadius: 20, display: "block" }} />
+          <img src="/nuar-logo.png" alt="Logo" style={{ width: 88, height: 88, borderRadius: 20, display: "block" }} />
         </div>
 
-        <div style={{ background: "#1F2226", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 26 }}>
+        <div style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 26 }}>
           {view === "login" && (
             <form onSubmit={handleLogin}>
               <h2 className="osw" style={{ fontSize: 20, textTransform: "uppercase", marginBottom: 18, textAlign: "center" }}>Entrar</h2>
@@ -1191,7 +1212,7 @@ function AuthScreen() {
                 <input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#C5CAD3", cursor: "pointer" }}>
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#E8402A" }} />
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B5C" }} />
                 Lembrar credenciais neste dispositivo
               </label>
               {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
@@ -1202,14 +1223,14 @@ function AuthScreen() {
                   Esqueceste-te da password?
                 </button>
               </div>
-              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#8B92A0" }}>
+              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#A99CAD" }}>
                 Ainda não tens conta?{" "}
-                <button type="button" style={{ ...linkBtnStyle, color: "#E8402A" }} onClick={() => { resetFields(); switchView("signup"); }}>
+                <button type="button" style={{ ...linkBtnStyle, color: "#FF3B5C" }} onClick={() => { resetFields(); switchView("signup"); }}>
                   Criar conta
                 </button>
               </div>
-              <div style={{ textAlign: "center", marginTop: 14, fontSize: 12, color: "#8B92A0" }}>
-                <a href="/privacidade.html" style={{ color: "#8B92A0" }}>Privacidade</a> · <a href="/termos.html" style={{ color: "#8B92A0" }}>Termos</a>
+              <div style={{ textAlign: "center", marginTop: 14, fontSize: 12, color: "#A99CAD" }}>
+                <a href="/privacidade.html" style={{ color: "#A99CAD" }}>Privacidade</a> · <a href="/termos.html" style={{ color: "#A99CAD" }}>Termos</a>
               </div>
             </form>
           )}
@@ -1231,9 +1252,9 @@ function AuthScreen() {
               </label>
               {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
               <button type="submit" disabled={busy} style={primaryBtnStyle}>Criar conta</button>
-              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#8B92A0" }}>
+              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#A99CAD" }}>
                 Já tens conta?{" "}
-                <button type="button" style={{ ...linkBtnStyle, color: "#E8402A" }} onClick={() => { resetFields(); switchView("login"); }}>
+                <button type="button" style={{ ...linkBtnStyle, color: "#FF3B5C" }} onClick={() => { resetFields(); switchView("login"); }}>
                   Entrar
                 </button>
               </div>
@@ -1245,7 +1266,7 @@ function AuthScreen() {
               <h2 className="osw" style={{ fontSize: 20, textTransform: "uppercase", marginBottom: 10, textAlign: "center" }}>Recuperar password</h2>
               {!forgotSent ? (
                 <>
-                  <p style={{ fontSize: 13, color: "#8B92A0", marginBottom: 14, textAlign: "center" }}>
+                  <p style={{ fontSize: 13, color: "#A99CAD", marginBottom: 14, textAlign: "center" }}>
                     Indica o teu email e enviamos instruções para redefinires a palavra-passe.
                   </p>
                   <label style={labelStyle}>Email
@@ -1256,14 +1277,14 @@ function AuthScreen() {
                 </>
               ) : (
                 <div style={{ textAlign: "center", padding: "10px 0" }}>
-                  <Check size={28} color="#E8402A" style={{ marginBottom: 10 }} />
-                  <p style={{ fontSize: 14, color: "#F1F0EC" }}>
+                  <Check size={28} color="#FF3B5C" style={{ marginBottom: 10 }} />
+                  <p style={{ fontSize: 14, color: "#FFF8F5" }}>
                     Se existir uma conta com o email <b>{email}</b>, vais receber instruções em breve.
                   </p>
                 </div>
               )}
-              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#8B92A0" }}>
-                <button type="button" style={{ ...linkBtnStyle, color: "#E8402A" }} onClick={() => { resetFields(); switchView("login"); }}>
+              <div style={{ textAlign: "center", marginTop: 18, fontSize: 13, color: "#A99CAD" }}>
+                <button type="button" style={{ ...linkBtnStyle, color: "#FF3B5C" }} onClick={() => { resetFields(); switchView("login"); }}>
                   Voltar a entrar
                 </button>
               </div>
@@ -1271,7 +1292,7 @@ function AuthScreen() {
           )}
         </div>
 
-        <p style={{ fontSize: 11, color: "#565C66", textAlign: "center", marginTop: 16, lineHeight: 1.5 }}>
+        <p style={{ fontSize: 11, color: "#766A7B", textAlign: "center", marginTop: 16, lineHeight: 1.5 }}>
           Esta é uma versão de demonstração — as contas ficam guardadas só enquanto a página estiver aberta.
         </p>
       </div>
