@@ -36,9 +36,9 @@ async function stepInstagram(post, st, ctx, now) {
   if (!direct && (!meta || !meta.account.ig_user_id)) return { state: "failed", error: "Instagram não ligado." };
   const api = direct
     ? {
-        create: () => ig.createContainer(direct.token, post),
+        create: () => ig.createContainer(direct.token, direct.row.ig_user_id, post),
         status: (id) => ig.containerStatus(direct.token, id),
-        publish: (id) => ig.publishContainer(direct.token, id),
+        publish: (id) => ig.publishContainer(direct.token, direct.row.ig_user_id, id),
       }
     : {
         create: () => createContainer(meta.account, meta.token, post),
@@ -121,20 +121,7 @@ function makeContext(userId, now, sleep) {
     if (igCache === undefined) {
       const [row] = await select("instagram_accounts", `user_id=eq.${userId}`);
       if (!row || row.needs_reconnect) { igCache = null; return igCache; }
-      let token = decrypt(row.token_enc);
-      const left = Date.parse(row.expires_at) - now;
-      if (left < 7 * 86400000) { // renova quando faltam menos de 7 dias
-        try {
-          const fresh = await ig.refreshToken(token);
-          token = fresh.access_token;
-          await update("instagram_accounts", `user_id=eq.${userId}`, {
-            token_enc: encrypt(token),
-            expires_at: new Date(now + (fresh.expires_in || 5184000) * 1000).toISOString(),
-          });
-        } catch (err) {
-          if (left <= 0 || (err instanceof ig.InstagramError && err.code === 190)) { ctx.reconnectInstagram = true; igCache = null; return igCache; }
-        }
-      }
+      const token = decrypt(row.token_enc);
       igCache = { row, token };
     }
     return igCache;

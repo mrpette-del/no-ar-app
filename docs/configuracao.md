@@ -48,12 +48,12 @@ Limites do TikTok a ter em conta:
 - Enquanto a app não passar na auditoria do TikTok, os vídeos ficam **privados** (só o dono vê), com um máximo de 5 utilizadores por dia e contas privadas. Para publicar em público é preciso pedir a auditoria.
 - Vídeos grandes podem aproximar-se do limite de ~30 s das funções agendadas do Netlify; se falhar, o post fica marcado como falhado e a quota é devolvida.
 
-### Instagram com login direto (sem Facebook)
+### Instagram com login unificado (sem Página do Facebook)
 
-O botão **Ligar** do Instagram abre o login do próprio Instagram. Precisa de conta **Business ou Creator**; já não precisa de Página do Facebook.
+O botão **Ligar** do Instagram abre o login da Meta onde o cliente entra com a conta do Instagram. Precisa de conta **Business ou Creator**; não precisa de Página do Facebook. Usa o `META_APP_ID`/`META_APP_SECRET` da mesma app.
 
 1. Corre `supabase/migrations/003_instagram_login.sql`.
-2. Na app da Meta: caso de utilização *Instagram* > **API com login do Instagram** > Configuração. Copia o **ID da app do Instagram** e o **segredo da app do Instagram** (diferentes dos da app Meta) para `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET`.
-3. Em *URLs de redirecionamento do login empresarial* acrescenta `https://O-TEU-SITE/api/instagram-callback`.
-4. Permissões: `instagram_business_basic` e `instagram_business_content_publish`.
-5. Enquanto a app estiver em modo de desenvolvimento, cada conta de Instagram tem de ser adicionada em *Funções da app > Testadores do Instagram* e aceitar o convite no Instagram.
+2. Na app da Meta: *Casos de utilização > Instagram > API setup with Unified login* > **Create new configuration** (modelo "Instagram Login Compatible"). Copia o *Configuration ID* para `INSTAGRAM_CONFIG_ID`.
+3. No mesmo ecrã, regista o redirecionamento `https://O-TEU-SITE/api/instagram-callback`.
+4. Enquanto a app estiver em modo de desenvolvimento, cada conta de Instagram tem de ser adicionada em *Funções da app > Testadores do Instagram* e aceitar o convite no Instagram.
+5. Para uso público: App Review + verificação do negócio.
