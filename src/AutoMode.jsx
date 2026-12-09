@@ -539,28 +539,48 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
 /* ---------- definições ---------- */
 
 function SettingsPanel({ account, onSaved, onClose }) {
-  const [draft, setDraft] = useState(() => ({
-    ...account.profile.business,
-    nichosText: (account.profile.business.nichos || []).join(", "),
-    publishDays: account.profile.publishDays,
-    publishHour: account.profile.publishHour,
-    autoApprove: account.profile.autoApprove,
-  }));
+  const toDraft = (t) => ({ ...t, nichosText: (t.nichos || []).join(", ") });
+  const [templates, setTemplates] = useState(() => {
+    const b = account.profile.business;
+    if (Array.isArray(b.templates) && b.templates.length) return b.templates.map(toDraft);
+    const { templates: _t, activeTemplate: _a, ...rest } = b;
+    return [toDraft({
+      id: "t1", name: rest.nome || "Template 1", ...rest,
+      publishDays: account.profile.publishDays, publishHour: account.profile.publishHour, autoApprove: account.profile.autoApprove,
+    })];
+  });
+  const [activeId, setActiveId] = useState(() => account.profile.business.activeTemplate || null);
+  const [selId, setSelId] = useState(() => account.profile.business.activeTemplate || (account.profile.business.templates?.[0]?.id) || "t1");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState("");
-  const set = (fields) => setDraft((d) => ({ ...d, ...fields }));
+  const draft = templates.find((t) => t.id === selId) || templates[0];
+  const currentActive = templates.find((t) => t.id === activeId) ? activeId : templates[0].id;
+  const set = (fields) => setTemplates((ts) => ts.map((t) => (t.id === draft.id ? { ...t, ...fields } : t)));
   const toggleDay = (d) => set({ publishDays: draft.publishDays.includes(d) ? draft.publishDays.filter((x) => x !== d) : [...draft.publishDays, d].sort() });
+  const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const addTemplate = (copy) => {
+    const id = newId();
+    const base = copy ? { ...draft, name: `${draft.name} (cópia)` } : { name: `Template ${templates.length + 1}`, nome: "", publishDays: [2, 4, 6], publishHour: 11, autoApprove: false, nichosText: "" };
+    setTemplates((ts) => [...ts, { ...base, id }]);
+    setSelId(id);
+  };
+  const removeTemplate = () => {
+    if (templates.length < 2) return;
+    const rest = templates.filter((t) => t.id !== draft.id);
+    setTemplates(rest);
+    setSelId(rest[0].id);
+    if (currentActive === draft.id) setActiveId(rest[0].id);
+  };
 
   const save = async () => {
     setSaving(true);
     setMessage("");
     try {
-      const { nichosText, publishDays, publishHour, autoApprove, ...business } = draft;
       const snapshot = await callApi("/api/profile", {
-        business: { ...business, nichos: nichosText.split(",").map((n) => n.trim()).filter(Boolean) },
-        publishDays, publishHour, autoApprove,
+        templates: templates.map(({ nichosText, ...t }) => ({ ...t, nichos: nichosText.split(",").map((n) => n.trim()).filter(Boolean) })),
+        activeTemplate: currentActive,
       }, "PUT");
       onSaved(snapshot);
       setMessage("Guardado.");
@@ -589,7 +609,7 @@ function SettingsPanel({ account, onSaved, onClose }) {
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 26, gap: 8, flexWrap: "wrap" }}>
-        <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: 0 }}>Perfil do negócio</h3>
+        <h3 className="osw" style={{ fontSize: 15, textTransform: "uppercase", margin: 0 }}>Templates</h3>
         {PROFILE_PRESETS.map((p) => (
           <button key={p.id} type="button" style={ghostBtn} onClick={() => set({ ...p.profile, nichosText: p.profile.nichos.join(", ") })}>
             {p.label}
@@ -597,8 +617,29 @@ function SettingsPanel({ account, onSaved, onClose }) {
         ))}
       </div>
       <p style={{ color: C.steel, fontSize: 12, margin: "6px 0 0" }}>
-        É isto que a IA lê para escrever como o teu negócio.
+        Guarda vários templates com configurações diferentes. A IA usa o template ativo para escrever e o horário dele para publicar.
       </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        {templates.map((t) => {
+          const sel = t.id === draft.id;
+          return (
+            <button
+              key={t.id} type="button" onClick={() => setSelId(t.id)}
+              style={{ ...ghostBtn, background: sel ? "rgba(232,64,42,0.12)" : "transparent", borderColor: sel ? C.red : "rgba(255,255,255,0.14)", color: sel ? C.text : C.steel }}
+            >
+              {t.name || "Sem nome"}{t.id === currentActive ? " ● ativo" : ""}
+            </button>
+          );
+        })}
+        <button type="button" style={ghostBtn} onClick={() => addTemplate(false)}>+ Novo</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+        <button type="button" style={ghostBtn} disabled={draft.id === currentActive} onClick={() => setActiveId(draft.id)}>Usar este template</button>
+        <button type="button" style={ghostBtn} onClick={() => addTemplate(true)}>Duplicar</button>
+        <button type="button" style={{ ...ghostBtn, color: "#FF8A65" }} disabled={templates.length < 2} onClick={removeTemplate}>Apagar</button>
+      </div>
+      <label style={labelStyle}>Nome do template</label>
+      <input type="text" value={draft.name || ""} onChange={(e) => set({ name: e.target.value })} style={inputStyle} placeholder="Ex.: Motas clássicas" />
 
       <label style={labelStyle}>Nome do negócio</label>
       <input type="text" value={draft.nome || ""} onChange={(e) => set({ nome: e.target.value })} style={inputStyle} />
