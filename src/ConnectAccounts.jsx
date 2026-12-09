@@ -76,11 +76,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
     <div style={{ background: "#17181B", color: "#F1F0EC", minHeight: "100vh", fontFamily: "'IBM Plex Sans', sans-serif", padding: "32px 20px 60px" }}>
       <style>{`.osw { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }`}</style>
       <div style={{ maxWidth: 480, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3A3E46" }} />
-          <span className="osw" style={{ fontSize: 20, fontWeight: 700, textTransform: "uppercase" }}>No Ar</span>
-        </div>
-        <h2 className="osw" style={{ fontSize: 24, textTransform: "uppercase", marginTop: 18, marginBottom: 6 }}>Liga as tuas redes</h2>
+        <h2 className="osw" style={{ fontSize: 24, textTransform: "uppercase", marginTop: 0, marginBottom: 6 }}>Liga as tuas redes</h2>
         <p style={{ color: "#8B92A0", fontSize: 14, marginBottom: 24 }}>
           Liga as contas onde a app vai publicar por ti. Podes ligar só uma, ou todas.
         </p>
