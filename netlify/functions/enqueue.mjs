@@ -40,15 +40,18 @@ export default async (req) => {
   // Redes escolhidas pelo cliente que estão realmente ligadas (o TikTok só aceita vídeos).
   const [meta] = await select("social_accounts", `user_id=eq.${user.id}`);
   const [tiktok] = await select("tiktok_accounts", `user_id=eq.${user.id}`);
+  const [igDirect] = await select("instagram_accounts", `user_id=eq.${user.id}`);
   const wanted = { instagram: true, facebook: true, tiktok: false, ...(profile.networks || {}) };
   const available = {
-    instagram: Boolean(meta?.ig_user_id) && !meta?.needs_reconnect,
+    instagram: igDirect
+      ? !igDirect.needs_reconnect
+      : Boolean(meta?.ig_user_id) && !meta?.needs_reconnect,
     facebook: Boolean(meta?.fb_page_id) && !meta?.needs_reconnect,
     tiktok: Boolean(tiktok) && !tiktok.needs_reconnect && tipo === "Vídeo",
   };
   const networks = Object.keys(available).filter((n) => wanted[n] && available[n]);
   if (!networks.length) {
-    const expired = Boolean(meta?.needs_reconnect || tiktok?.needs_reconnect);
+    const expired = Boolean(meta?.needs_reconnect || igDirect?.needs_reconnect || tiktok?.needs_reconnect);
     return fail(expired
       ? "A ligação a uma das tuas redes expirou. Volta a ligá-la nas Definições."
       : "Liga pelo menos uma rede (e deixa-a ativa) nas Definições antes de pôr posts na fila.", 409);
