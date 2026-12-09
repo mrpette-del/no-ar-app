@@ -7,10 +7,11 @@ process.env.CLOUDINARY_CLOUD_NAME = "democloud";
 process.env.CLOUDINARY_API_KEY = "k"; process.env.CLOUDINARY_API_SECRET = "s";
 process.env.ANTHROPIC_API_KEY = "ak"; process.env.APP_URL = "https://app.test";
 process.env.META_APP_ID = "123"; process.env.META_APP_SECRET = "sec";
+process.env.INSTAGRAM_APP_ID = "igapp"; process.env.INSTAGRAM_APP_SECRET = "igsec";
 process.env.TIKTOK_CLIENT_KEY = "tk"; process.env.TIKTOK_CLIENT_SECRET = "tsec";
 
 /* ---------- Supabase falso em memória ---------- */
-const db = { profiles: [], social_accounts: [], tiktok_accounts: [], posts: [] };
+const db = { profiles: [], social_accounts: [], instagram_accounts: [], tiktok_accounts: [], posts: [] };
 const sessions = { tokenA: { id: "aaaaaaaa-0000-0000-0000-000000000001", email: "a@x.pt" }, tokenB: { id: "bbbbbbbb-0000-0000-0000-000000000002", email: "b@x.pt" } };
 const A = sessions.tokenA.id, B = sessions.tokenB.id;
 let idc = 0;
@@ -76,6 +77,7 @@ globalThis.fetch = async (url, init = {}) => {
     return ok({ deleted: {}, partial: false });
   }
   if (url.host === "graph.facebook.com") return globalThis.graphHandler(url, init);
+  if (url.host === "api.instagram.com" || url.host === "graph.instagram.com") return globalThis.igHandler(url, init);
   throw new Error("fetch inesperado " + url.href);
 };
 
@@ -399,6 +401,59 @@ const expectSummary = (s, e) => assert.deepEqual(s, { ...{ started: 0, published
   const tdis = await load("functions/tiktok-disconnect.mjs");
   assert.equal((await tdis(req("/api/tiktok-disconnect", { method: "POST", token: "tokenB", body: {} }))).status, 200);
   assert.equal(db.tiktok_accounts.length, 0);
+}
+/* ---------- 10b. Instagram com login direto (sem Facebook) ---------- */
+{
+  const ic = await load("functions/instagram-connect.mjs");
+  const d = await body(await ic(req("/api/instagram-connect", { method: "POST", token: "tokenA", body: {} })));
+  const u = new URL(d.url); assert.equal(u.host, "www.instagram.com"); assert.equal(u.pathname, "/oauth/authorize");
+  assert.equal(u.searchParams.get("client_id"), "igapp"); assert.equal(u.searchParams.get("redirect_uri"), "https://app.test/api/instagram-callback");
+  assert.equal(u.searchParams.get("scope"), "instagram_business_basic,instagram_business_content_publish"); assert.equal(sec.verifyState(u.searchParams.get("state")), A);
+
+  const icb = await load("functions/instagram-callback.mjs");
+  const go = (qs) => icb(new Request(`https://app.test/api/instagram-callback?${qs}`));
+  assert.equal((await go("code=1&state=lixo")).headers.get("location"), "https://app.test/?instagram=sessao");
+  assert.equal((await go("error=access_denied")).headers.get("location"), "https://app.test/?instagram=cancelado");
+  let perms = ["instagram_business_basic", "instagram_business_content_publish"];
+  globalThis.igHandler = async (url, init) => {
+    if (url.host === "api.instagram.com") { const f = new URLSearchParams(init.body); assert.equal(f.get("client_secret"), "igsec"); assert.equal(f.get("code"), "abc"); return gok({ data: [{ access_token: "SHORT", user_id: "111", permissions: perms.join(",") }] }); }
+    if (url.pathname === "/access_token") { assert.equal(url.searchParams.get("grant_type"), "ig_exchange_token"); return gok({ access_token: "LONGIG", expires_in: 5184000 }); }
+    if (url.pathname.endsWith("/me")) { assert.equal(init.headers.authorization, "Bearer LONGIG"); return gok({ user_id: "17841", username: "declac.pt" }); }
+    throw new Error("ig inesperado " + url.href);
+  };
+  perms = ["instagram_business_basic"];
+  assert.equal((await go(`code=abc%23_&state=${sec.signState(A)}`)).headers.get("location"), "https://app.test/?instagram=sem-permissao");
+  assert.equal(db.instagram_accounts.length, 0);
+  perms = ["instagram_business_basic", "instagram_business_content_publish"];
+  assert.equal((await go(`code=abc%23_&state=${sec.signState(A)}`)).headers.get("location"), "https://app.test/?instagram=ok");
+  const row = db.instagram_accounts.find((x) => x.user_id === A);
+  assert.equal(row.username, "declac.pt"); assert.equal(row.ig_user_id, "17841"); assert.equal(sec.decrypt(row.token_enc), "LONGIG"); assert.notEqual(row.token_enc, "LONGIG");
+  const snap = await body(await profile(req("/api/profile", { token: "tokenA" })));
+  assert.equal(snap.connections.instagram.username, "declac.pt");
+
+  // publica pelo Instagram direto (e não pela Página do Facebook)
+  const igLog = [];
+  globalThis.igHandler = async (url, init) => {
+    igLog.push(`${init?.method || "GET"} ${url.pathname}`);
+    assert.equal(init.headers.authorization, "Bearer LONGIG");
+    if (url.pathname.endsWith("/me/media")) { assert.ok(String(init.body).includes("image_url")); return gok({ id: "CD1" }); }
+    if (url.pathname.endsWith("/CD1")) return gok({ status_code: "FINISHED" });
+    if (url.pathname.endsWith("/me/media_publish")) return gok({ id: "MD1" });
+    throw new Error("ig inesperado " + url.href);
+  };
+  setGraph(() => { throw new Error("não devia usar a Meta"); });
+  db.posts.length = 0; db.posts.push(mkpost("ig1", "Foto", ["instagram"]));
+  expectSummary(await tick(), { started: 1, published: 1 });
+  assert.equal(db.posts[0].results.instagram.id, "MD1"); assert.equal(igLog.length, 3);
+
+  // token expirado: pede para voltar a ligar
+  globalThis.igHandler = async () => gok({ error: { message: "Invalid OAuth access token", code: 190 } }, 400);
+  db.posts.length = 0; db.posts.push(mkpost("ig2", "Foto", ["instagram"]));
+  expectSummary(await tick(), { started: 1, failed: 1 });
+  assert.equal(db.instagram_accounts[0].needs_reconnect, true);
+  const idis = await load("functions/instagram-disconnect.mjs");
+  assert.equal((await idis(req("/api/instagram-disconnect", { method: "POST", token: "tokenA", body: {} }))).status, 200);
+  assert.equal(db.instagram_accounts.length, 0);
 }
 /* ---------- 11. apagar conta ---------- */
 {

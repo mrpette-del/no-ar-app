@@ -5,8 +5,8 @@ import { callApi } from "./lib/autopilot.js";
 /* Ecrã "Liga as tuas redes": ligações reais ao Instagram, Facebook (pela Meta) e TikTok.
    As restantes plataformas aparecem como "Em breve". */
 const PLATFORMS = [
-  { id: "instagram", label: "Instagram", icon: Instagram, color: "#E1306C", note: "Fotos e vídeos (Reels). O login é feito pelo Facebook: escolhe a Página ligada ao teu Instagram profissional." },
-  { id: "facebook", label: "Facebook", icon: Facebook, color: "#1877F2", note: "Fotos e vídeos na tua Página. Ligar o Instagram liga também a Página." },
+  { id: "instagram", label: "Instagram", icon: Instagram, color: "#E1306C", note: "Fotos e vídeos (Reels). Entras diretamente com a tua conta do Instagram (profissional: Business ou Creator)." },
+  { id: "facebook", label: "Facebook", icon: Facebook, color: "#1877F2", note: "Fotos e vídeos na tua Página do Facebook." },
   { id: "tiktok", label: "TikTok", letter: "Tt", color: "#25F4EE", note: "Só vídeos. Até o TikTok aprovar a app, ficam privados (só tu os vês)." },
   { id: "linkedin", label: "LinkedIn", letter: "in", color: "#0A66C2", soon: true },
   { id: "youtube", label: "YouTube", icon: Youtube, color: "#FF0000", soon: true },
@@ -41,7 +41,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
     setErrors((e) => ({ ...e, [id]: "" }));
     setBusy(id);
     try {
-      const { url } = await callApi(id === "tiktok" ? "/api/tiktok-connect" : "/api/meta-connect", {});
+      const { url } = await callApi(`/api/${id === "tiktok" ? "tiktok" : id === "instagram" ? "instagram" : "meta"}-connect`, {});
       window.location.href = url; // segue para o login da rede social
     } catch (err) {
       const notReady = /não tem a app/.test(err.message);
@@ -55,7 +55,7 @@ export default function ConnectAccounts({ account, onSaved, onRefresh, onContinu
 
   const disconnect = async (id) => {
     try {
-      await callApi(id === "tiktok" ? "/api/tiktok-disconnect" : "/api/meta-disconnect", {});
+      await callApi(`/api/${id === "tiktok" ? "tiktok" : id === "instagram" ? "instagram" : "meta"}-disconnect`, {});
       await onRefresh();
     } catch (err) {
       setMessage(err.message);
