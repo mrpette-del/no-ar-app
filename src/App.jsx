@@ -1176,9 +1176,8 @@ function AuthScreen() {
       `}</style>
 
       <div style={{ width: "100%", maxWidth: 360 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", marginBottom: 28 }}>
-          <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3A3E46" }} />
-          <span className="osw" style={{ fontSize: 24, fontWeight: 700, textTransform: "uppercase" }}>No Ar</span>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
+          <img src="/icon-192.png" alt="Logo" style={{ width: 88, height: 88, borderRadius: 20, display: "block" }} />
         </div>
 
         <div style={{ background: "#1F2226", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 26 }}>
