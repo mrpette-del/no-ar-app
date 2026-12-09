@@ -5,8 +5,8 @@ import { callApi } from "./lib/autopilot.js";
 /* Ecrã "Liga as tuas redes": ligações reais ao Instagram, Facebook (pela Meta) e TikTok.
    As restantes plataformas aparecem como "Em breve". */
 const PLATFORMS = [
-  { id: "instagram", label: "Instagram", icon: Instagram, color: "#E1306C", note: "Fotos e vídeos (Reels). Precisa de conta profissional ligada a uma página de Facebook." },
-  { id: "facebook", label: "Facebook", icon: Facebook, color: "#1877F2", note: "Fotos e vídeos na tua página." },
+  { id: "instagram", label: "Instagram", icon: Instagram, color: "#E1306C", note: "Fotos e vídeos (Reels). O login é feito pelo Facebook: escolhe a Página ligada ao teu Instagram profissional." },
+  { id: "facebook", label: "Facebook", icon: Facebook, color: "#1877F2", note: "Fotos e vídeos na tua Página. Ligar o Instagram liga também a Página." },
   { id: "tiktok", label: "TikTok", letter: "Tt", color: "#25F4EE", note: "Só vídeos. Até o TikTok aprovar a app, ficam privados (só tu os vês)." },
   { id: "linkedin", label: "LinkedIn", letter: "in", color: "#0A66C2", soon: true },
   { id: "youtube", label: "YouTube", icon: Youtube, color: "#FF0000", soon: true },
