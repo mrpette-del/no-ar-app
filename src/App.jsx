@@ -1100,7 +1100,8 @@ function RecoveryScreen({ onDone }) {
 function AuthScreen() {
   const [view, setView] = useState("login"); // "login" | "signup" | "forgot"
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => { try { return localStorage.getItem("noar_email") || ""; } catch { return ""; } });
+  const [remember, setRemember] = useState(() => { try { return localStorage.getItem("noar_email") !== null; } catch { return true; } });
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -1127,7 +1128,8 @@ function AuthScreen() {
     setBusy(true);
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (err) setError(authMessage(err));
+    if (err) { setError(authMessage(err)); return; }
+    try { if (remember) localStorage.setItem("noar_email", email.trim()); else localStorage.removeItem("noar_email"); } catch { /* sem storage */ }
   };
 
   const handleSignup = async (e) => {
@@ -1206,10 +1208,14 @@ function AuthScreen() {
             <form onSubmit={handleLogin}>
               <h2 className="osw" style={{ fontSize: 20, textTransform: "uppercase", marginBottom: 18, textAlign: "center" }}>Entrar</h2>
               <label style={labelStyle}>Email
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} placeholder="tu@email.com" />
+                <input type="email" name="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} placeholder="tu@email.com" />
               </label>
               <label style={{ ...labelStyle, marginTop: 14 }}>Palavra-passe
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
+                <input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} placeholder="••••••••" />
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#C5CAD3", cursor: "pointer" }}>
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#E8402A" }} />
+                Lembrar credenciais neste dispositivo
               </label>
               {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
               {info && <div style={{ color: "#4CC38A", fontSize: 13, marginTop: 10 }}>{info}</div>}
