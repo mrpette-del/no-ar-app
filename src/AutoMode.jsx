@@ -338,7 +338,7 @@ export default function AutoMode({ user }) {
         style={{
           marginTop: 22, padding: "34px 20px", textAlign: "center", cursor: "pointer", borderRadius: 14,
           border: `2px dashed ${dragOver ? C.red : "rgba(255,255,255,0.18)"}`,
-          background: dragOver ? "rgba(232,64,42,0.06)" : C.panel,
+          background: dragOver ? "rgba(255,59,92,0.06)" : C.panel,
         }}
       >
         <Upload size={28} color={C.red} />
@@ -625,7 +625,7 @@ function SettingsPanel({ account, onSaved, onClose }) {
           return (
             <button
               key={t.id} type="button" onClick={() => setSelId(t.id)}
-              style={{ ...ghostBtn, background: sel ? "rgba(232,64,42,0.12)" : "transparent", borderColor: sel ? C.red : "rgba(255,255,255,0.14)", color: sel ? C.text : C.steel }}
+              style={{ ...ghostBtn, background: sel ? "rgba(255,59,92,0.12)" : "transparent", borderColor: sel ? C.red : "rgba(255,255,255,0.14)", color: sel ? C.text : C.steel }}
             >
               {t.name || "Sem nome"}{t.id === currentActive ? " ● ativo" : ""}
             </button>
