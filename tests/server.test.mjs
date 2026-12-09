@@ -163,6 +163,9 @@ const finalA = `https://res.cloudinary.com/democloud/image/upload/ar_4:5,c_fill/
 const mk = (token, o = {}) => enqueue(req("/api/enqueue", { method: "POST", token, body: { tipo: "Foto", url: finalA, legenda: "Olá", hashtags: "#moto", nicho: "Motas", ...o } }));
 {
   assert.equal((await mk("tokenA")).status, 409, "sem Instagram ligado");
+  db.instagram_accounts.push({ user_id: A, ig_user_id: "IGD", username: "x", token_enc: "x", needs_reconnect: false });
+  const rd = await mk("tokenA"); assert.equal(rd.status, 200, "Instagram pelo login unificado"); assert.deepEqual((await body(rd)).networks, ["instagram"]);
+  db.instagram_accounts.length = 0; db.posts.length = 0; db.profiles[0].posts_used = 0;
   db.social_accounts.push({ user_id: A, fb_page_id: "P1", page_name: "Declac", ig_user_id: "IG1", ig_username: "declac.pt", token_enc: sec.encrypt("PAGE-TOKEN"), needs_reconnect: false });
   assert.equal((await mk("tokenA", { url: `https://res.cloudinary.com/democloud/image/upload/no-ar/${B}/x.jpg` })).status, 400);
   assert.equal((await mk("tokenA", { url: "https://evil.com/x.jpg" })).status, 400);
