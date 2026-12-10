@@ -57,3 +57,12 @@ O botão **Ligar** do Instagram abre o login da Meta onde o cliente entra com a 
 3. No mesmo ecrã, regista o redirecionamento `https://O-TEU-SITE/api/instagram-callback`.
 4. Enquanto a app estiver em modo de desenvolvimento, cada conta de Instagram tem de ser adicionada em *Funções da app > Testadores do Instagram* e aceitar o convite no Instagram.
 5. Para uso público: App Review + verificação do negócio.
+
+
+## Vercel (alojamento atual)
+
+A app corre no Vercel. As funções estão em `api/` (reaproveitam `netlify/functions/`).
+- Variáveis: as mesmas do `.env.example`, mais `CRON_SECRET` (texto aleatório longo).
+- Publicador: o plano gratuito do Vercel só permite tarefas agendadas diárias, por isso `.github/workflows/publicar.yml` chama `/api/publish-scheduled` de 5 em 5 minutos. No GitHub: *Settings > Secrets and variables > Actions*: segredo `CRON_SECRET` (igual ao do Vercel) e variável `APP_URL` (endereço da app).
+- Depois de mudar o endereço da app, atualiza `APP_URL`, os URIs de redirecionamento na Meta e no TikTok e o Site URL no Supabase.
+- O plano gratuito (Hobby) do Vercel é só para uso não comercial: antes de cobrar subscrições, passa ao plano Pro.
