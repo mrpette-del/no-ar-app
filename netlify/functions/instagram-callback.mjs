@@ -2,7 +2,7 @@ import { exchangeCode, accounts } from "../lib/instagram.mjs";
 import { verifyState, encrypt } from "../lib/secrets.mjs";
 import { upsert } from "../lib/db.mjs";
 
-const appUrl = () => (process.env.APP_URL || process.env.URL || "").replace(/\/$/, "");
+const appUrl = () => (process.env.APP_URL || process.env.URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/$/, "");
 const back = (motivo) => Response.redirect(`${appUrl()}/?instagram=${motivo}`, 302);
 
 // A Meta devolve o utilizador para aqui com ?code=...&state=...

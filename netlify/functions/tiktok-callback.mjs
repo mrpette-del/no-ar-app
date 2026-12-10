@@ -2,7 +2,7 @@ import { exchangeCode, userInfo } from "../lib/tiktok.mjs";
 import { verifyState, encrypt } from "../lib/secrets.mjs";
 import { upsert } from "../lib/db.mjs";
 
-const appUrl = () => (process.env.APP_URL || process.env.URL || "").replace(/\/$/, "");
+const appUrl = () => (process.env.APP_URL || process.env.URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/$/, "");
 const back = (motivo) => Response.redirect(`${appUrl()}/?tiktok=${motivo}`, 302);
 
 // O TikTok devolve o utilizador para aqui com ?code=...&state=...
