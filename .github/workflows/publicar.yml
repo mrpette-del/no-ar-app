@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 jobs:
   publicar:
+    if: ${{ vars.APP_URL != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Chamar a app
