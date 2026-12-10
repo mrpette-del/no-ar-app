@@ -1,7 +1,7 @@
 import { requireUser, json, fail } from "../lib/shared.mjs";
 import { signState } from "../lib/secrets.mjs";
 
-const appUrl = () => (process.env.APP_URL || process.env.URL || "").replace(/\/$/, "");
+const appUrl = () => (process.env.APP_URL || process.env.URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/$/, "");
 
 // Devolve o endereço de login da Meta onde o utilizador autoriza a app a publicar na sua página.
 export default async (req) => {
