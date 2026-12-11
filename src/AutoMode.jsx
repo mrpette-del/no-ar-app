@@ -661,7 +661,7 @@ function SettingsPanel({ account, onSaved, onClose }) {
     const { templates: _t, activeTemplate: _a, ...rest } = b;
     return [toDraft({
       id: "t1", name: rest.nome || "Template 1", ...rest,
-      publishDays: account.profile.publishDays, publishHour: account.profile.publishHour, autoApprove: account.profile.autoApprove,
+      publishDays: account.profile.publishDays, publishHour: account.profile.publishHour, publishMinute: account.profile.publishMinute || 0, autoApprove: account.profile.autoApprove,
     })];
   });
   const [activeId, setActiveId] = useState(() => account.profile.business.activeTemplate || null);
@@ -677,7 +677,7 @@ function SettingsPanel({ account, onSaved, onClose }) {
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const addTemplate = (copy) => {
     const id = newId();
-    const base = copy ? { ...draft, name: `${draft.name} (cópia)` } : { name: `Template ${templates.length + 1}`, nome: "", publishDays: [2, 4, 6], publishHour: 11, autoApprove: false, nichosText: "" };
+    const base = copy ? { ...draft, name: `${draft.name} (cópia)` } : { name: `Template ${templates.length + 1}`, nome: "", publishDays: [2, 4, 6], publishHour: 11, publishMinute: 0, autoApprove: false, nichosText: "" };
     setTemplates((ts) => [...ts, { ...base, id }]);
     setSelId(id);
   };
@@ -783,12 +783,21 @@ function SettingsPanel({ account, onSaved, onClose }) {
           );
         })}
       </div>
-      <label style={labelStyle}>Hora (0 a 23)</label>
-      <input
-        type="number" min={0} max={23} value={draft.publishHour}
-        onChange={(e) => set({ publishHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })}
-        style={{ ...inputStyle, maxWidth: 110 }}
-      />
+      <label style={labelStyle}>Hora de publicação</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <input
+          type="number" min={0} max={23} value={draft.publishHour} aria-label="Hora"
+          onChange={(e) => set({ publishHour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) })}
+          style={{ ...inputStyle, maxWidth: 80 }}
+        />
+        <span style={{ fontWeight: 600 }}>:</span>
+        <input
+          type="number" min={0} max={59} value={String(draft.publishMinute ?? 0).padStart(2, "0")} aria-label="Minutos"
+          onChange={(e) => set({ publishMinute: Math.min(59, Math.max(0, Number(e.target.value) || 0)) })}
+          style={{ ...inputStyle, maxWidth: 80 }}
+        />
+        <span style={{ color: C.steel, fontSize: 12 }}>horas : minutos</span>
+      </div>
 
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 26, cursor: "pointer" }}>
         <input type="checkbox" checked={draft.autoApprove} onChange={(e) => set({ autoApprove: e.target.checked })} style={{ marginTop: 3 }} />

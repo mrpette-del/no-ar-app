@@ -22,6 +22,7 @@ export function publicProfile(profile) {
     business: profile.business || {},
     publishDays: profile.publish_days,
     publishHour: profile.publish_hour,
+    publishMinute: Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0,
     autoApprove: profile.auto_approve,
     networks: { instagram: true, facebook: true, tiktok: false, ...(profile.networks || {}) },
     timezone: profile.timezone,

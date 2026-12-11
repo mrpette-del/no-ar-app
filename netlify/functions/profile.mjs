@@ -26,6 +26,7 @@ function cleanTemplates(list) {
       id, name: cleanText(t?.name, 60) || `Template ${i + 1}`, ...cleanBusiness(t),
       publishDays: days.length ? days : [2, 4, 6],
       publishHour: clamp(t?.publishHour, 0, 23, 11),
+      publishMinute: clamp(t?.publishMinute, 0, 59, 0),
       autoApprove: Boolean(t?.autoApprove),
     };
   });
@@ -69,19 +70,24 @@ export default async (req) => {
       if (!templates.length) return fail("Tem de existir pelo menos um template.");
       const active = templates.find((t) => t.id === body.activeTemplate) || templates[0];
       // O template ativo é copiado para os campos que a IA e a fila já lêem.
-      fields.business = { ...cleanBusiness(active), templates, activeTemplate: active.id };
+      fields.business = { ...cleanBusiness(active), publishMinute: active.publishMinute, templates, activeTemplate: active.id };
       fields.publish_days = active.publishDays;
       fields.publish_hour = active.publishHour;
       fields.auto_approve = active.autoApprove;
     } else if (body.business) {
       const prev = (await loadProfile(user.id))?.business || {};
-      fields.business = { ...cleanBusiness(body.business), templates: prev.templates, activeTemplate: prev.activeTemplate };
+      fields.business = { ...cleanBusiness(body.business), templates: prev.templates, activeTemplate: prev.activeTemplate, publishMinute: body.publishMinute !== undefined ? clamp(body.publishMinute, 0, 59, 0) : prev.publishMinute };
       if (!fields.business.templates) { delete fields.business.templates; delete fields.business.activeTemplate; }
+      if (fields.business.publishMinute === undefined) delete fields.business.publishMinute;
     }
     if (body.publishDays) {
       const days = [...new Set((Array.isArray(body.publishDays) ? body.publishDays : []).map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
       if (!days.length) return fail("Escolhe pelo menos um dia de publicação.");
       fields.publish_days = days.sort();
+    }
+    if (body.publishMinute !== undefined && !fields.business) {
+      const prev = (await loadProfile(user.id))?.business || {};
+      fields.business = { ...prev, publishMinute: clamp(body.publishMinute, 0, 59, 0) };
     }
     if (body.publishHour !== undefined) fields.publish_hour = clamp(body.publishHour, 0, 23, 11);
     if (body.autoApprove !== undefined) fields.auto_approve = Boolean(body.autoApprove);

@@ -97,6 +97,7 @@ const { nextSlot } = await import(`${R}/lib/slots.mjs`);
   assert.equal(toIso(nextSlot(Date.parse("2026-12-08T11:00:00Z"), [2, 4], 11)), "2026-12-10T11:00:00.000Z");
   // dia de mudança de hora (29 mar 2026, domingo): 11:00 já é UTC+1
   assert.equal(toIso(nextSlot(Date.parse("2026-03-28T20:00:00Z"), [0], 11)), "2026-03-29T10:00:00.000Z");
+  assert.equal(toIso(nextSlot(Date.parse("2026-12-07T15:00:00Z"), [2, 4, 6], 11, "Europe/Lisbon", 30)), "2026-12-08T11:30:00.000Z");
   assert.throws(() => nextSlot(0, [], 11));
 }
 /* ---------- 2. segredos ---------- */
@@ -122,9 +123,9 @@ const profile = await load("functions/profile.mjs");
   assert.deepEqual(pd.profile.business.nichos, ["Motas"]); assert.equal(pd.profile.business.maxFrases, 8);
   await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { publishHour: 11, publishDays: [2, 4, 6] } }));
   assert.equal((await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { publishDays: [] } }))).status, 400);
-  const tp = await body(await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { templates: [{ id: "a", name: "Motas", nome: "Declac", publishDays: [1], publishHour: 9 }, { id: "b", name: "Industrial", nome: "Declac CNC", publishDays: [3, 5], publishHour: 14, autoApprove: true }], activeTemplate: "b" } })));
+  const tp = await body(await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { templates: [{ id: "a", name: "Motas", nome: "Declac", publishDays: [1], publishHour: 9 }, { id: "b", name: "Industrial", nome: "Declac CNC", publishDays: [3, 5], publishHour: 14, publishMinute: 45, autoApprove: true }], activeTemplate: "b" } })));
   assert.equal(tp.profile.business.nome, "Declac CNC"); assert.equal(tp.profile.business.templates.length, 2); assert.equal(tp.profile.business.activeTemplate, "b");
-  assert.deepEqual(tp.profile.publishDays, [3, 5]); assert.equal(tp.profile.publishHour, 14); assert.equal(tp.profile.autoApprove, true);
+  assert.deepEqual(tp.profile.publishDays, [3, 5]); assert.equal(tp.profile.publishHour, 14); assert.equal(tp.profile.publishMinute, 45); assert.equal(tp.profile.autoApprove, true);
   assert.equal((await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { templates: [] } }))).status, 400);
   await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { business: { nome: "Declac", nichos: ["Motas"], maxFrases: 8 }, publishHour: 11, publishDays: [2, 4, 6], autoApprove: false } }));
   const nets = await body(await profile(req("/api/profile", { method: "PUT", token: "tokenA", body: { networks: { instagram: 1, tiktok: true, lixo: true } } })));

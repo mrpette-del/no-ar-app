@@ -8,8 +8,8 @@ function offsetMs(utcMs, tz) {
   return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute, v.second) - Math.floor(utcMs / 1000) * 1000;
 }
 
-function localToUtc(y, m, d, hour, tz) {
-  const naive = Date.UTC(y, m, d, hour);
+function localToUtc(y, m, d, hour, tz, minute = 0) {
+  const naive = Date.UTC(y, m, d, hour, minute);
   let utc = naive - offsetMs(naive, tz);
   utc = naive - offsetMs(utc, tz); // segunda passagem trata das mudanças de hora
   return utc;
@@ -22,14 +22,14 @@ function localDate(utcMs, tz) {
 }
 
 // days: 0 = domingo ... 6 = sábado. Devolve milissegundos UTC estritamente depois de `afterMs`.
-export function nextSlot(afterMs, days, hour, tz = "Europe/Lisbon") {
+export function nextSlot(afterMs, days, hour, tz = "Europe/Lisbon", minute = 0) {
   const valid = [...new Set((days || []).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))];
   if (!valid.length) throw new Error("Escolhe pelo menos um dia de publicação.");
   const { y, m, d } = localDate(afterMs, tz);
   for (let i = 0; i < 400; i++) {
     const dayDate = new Date(Date.UTC(y, m, d + i));
     if (!valid.includes(dayDate.getUTCDay())) continue;
-    const utc = localToUtc(dayDate.getUTCFullYear(), dayDate.getUTCMonth(), dayDate.getUTCDate(), hour, tz);
+    const utc = localToUtc(dayDate.getUTCFullYear(), dayDate.getUTCMonth(), dayDate.getUTCDate(), hour, tz, minute);
     if (utc > afterMs) return utc;
   }
   throw new Error("Não foi possível calcular o horário.");

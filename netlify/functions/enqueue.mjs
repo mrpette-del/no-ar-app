@@ -62,7 +62,7 @@ export default async (req) => {
   const after = Math.max(Date.now() + MIN_LEAD_MS, lastMs);
   let publishAt;
   try {
-    publishAt = nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone);
+    publishAt = nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone, Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0);
   } catch (err) {
     return fail(err.message);
   }
