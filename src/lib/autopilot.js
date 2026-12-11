@@ -1,3 +1,4 @@
+import { formatDateTime } from "./i18n.js";
 // Lógica do Modo Automático: upload para o Cloudinary, edição aplicada ao ficheiro final
 // e chamadas às funções do servidor (autenticadas com a sessão do utilizador).
 import { accessToken } from "./supabase.js";
@@ -68,10 +69,7 @@ export function makeId() {
 
 // Aceita milissegundos ou texto ISO; mostra na hora do telemóvel.
 export function formatSlot(value) {
-  const d = new Date(value);
-  const dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${dias[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${pad(d.getHours())}h${pad(d.getMinutes())}`;
+  return formatDateTime(value);
 }
 
 /* ---------- servidor ---------- */

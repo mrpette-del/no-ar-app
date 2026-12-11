@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { LANGS } from "./lib/translations.js";
 import {
   Upload, Loader2, Check, CheckCheck, X as XIcon, RefreshCw, Settings, Sparkles, Clock,
   AlertTriangle, Image as ImageIcon, Video as VideoIcon, Trash2, Instagram, Link2,
@@ -18,6 +19,7 @@ const C = {
   panel: "#17111D", raised: "#241827", red: "#FF3B5C", amber: "#FFB21A",
   steel: "#A99CAD", text: "#FFF8F5", line: "rgba(255,255,255,0.08)", green: "#4CC38A",
 };
+const CAPTION_LANGS = LANGS;
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const MAX_PARALLEL = 2;
 const META_MESSAGES = {
@@ -772,6 +774,10 @@ function SettingsPanel({ account, onSaved, onClose }) {
       <textarea rows={3} value={draft.descricao || ""} onChange={(e) => set({ descricao: e.target.value })} style={{ ...inputStyle, resize: "vertical" }} />
       <label style={labelStyle}>Tom de voz</label>
       <input type="text" value={draft.tom || ""} onChange={(e) => set({ tom: e.target.value })} style={inputStyle} />
+      <label style={labelStyle}>Idioma das legendas</label>
+      <select value={draft.idioma || "pt"} onChange={(e) => set({ idioma: e.target.value })} style={inputStyle}>
+        {CAPTION_LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+      </select>
       <label style={labelStyle}>Nichos (separados por vírgula)</label>
       <input type="text" value={draft.nichosText} onChange={(e) => set({ nichosText: e.target.value })} style={inputStyle} placeholder="Motas, Clássicos, Competição" />
       <label style={labelStyle}>Chamada para ação no fim da legenda</label>

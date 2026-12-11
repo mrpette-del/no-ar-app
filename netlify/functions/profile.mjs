@@ -2,8 +2,11 @@ import { requireUser, readJson, json, fail, cleanText, clamp } from "../lib/shar
 import { loadProfile, planInfo, publicProfile } from "../lib/account.mjs";
 import { select, update } from "../lib/db.mjs";
 
+const CAPTION_LANGS = ["pt", "en", "fr", "es", "it", "ru", "zh", "ja"];
+
 function cleanBusiness(b = {}) {
   return {
+    idioma: CAPTION_LANGS.includes(b.idioma) ? b.idioma : "pt",
     nome: cleanText(b.nome, 120),
     descricao: cleanText(b.descricao, 600),
     tom: cleanText(b.tom, 120),

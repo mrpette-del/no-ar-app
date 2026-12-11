@@ -2,6 +2,11 @@ import { requireUser, readJson, json, fail, clamp, cleanText, normalizeHashtags 
 import { loadProfile, planInfo } from "../lib/account.mjs";
 import { rpc } from "../lib/db.mjs";
 
+const LANG_NAMES = {
+  pt: "português de Portugal", en: "inglês", fr: "francês", es: "espanhol", it: "italiano",
+  ru: "russo", zh: "chinês simplificado", ja: "japonês",
+};
+
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 function buildSystemPrompt(profile, mediaType) {
@@ -9,7 +14,7 @@ function buildSystemPrompt(profile, mediaType) {
   const lines = [
     `És o gestor de redes sociais de ${profile.nome || "um negócio português"}.`,
     profile.descricao ? `Sobre o negócio: ${profile.descricao}` : "",
-    "Escreves em português de Portugal, em tom " + (profile.tom || "direto e próximo") + ", sem soar corporativo.",
+    `Escreves a legenda e as hashtags em ${LANG_NAMES[profile.idioma] || LANG_NAMES.pt}, em tom ` + (profile.tom || "direto e próximo") + ", sem soar corporativo.",
     niches.length
       ? `Nichos do negócio: ${niches.join(", ")}. Escolhe o nicho que melhor descreve o conteúdo (exatamente um destes nomes) ou "" se nenhum servir.`
       : 'O negócio não definiu nichos: devolve "" em "nicho".',
@@ -70,6 +75,7 @@ export default async (req) => {
 
   const mediaType = body.mediaType === "video" ? "video" : "image";
   const profile = {
+    idioma: LANG_NAMES[b.idioma] ? b.idioma : "pt",
     nome: cleanText(b.nome, 120),
     descricao: cleanText(b.descricao, 600),
     tom: cleanText(b.tom, 120),

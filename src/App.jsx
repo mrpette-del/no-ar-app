@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { formatDateTime } from "./lib/i18n.js";
 import {
   Upload, Music2, MessageSquareText, CalendarClock, Radio, ChevronRight, ChevronLeft,
   Check, Loader2, Image as ImageIcon, Video as VideoIcon, Play,
@@ -136,9 +137,7 @@ function toLocalInputValue(date) {
 }
 
 function formatPtDate(date) {
-  const dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${dias[date.getDay()]}, ${pad(date.getDate())}/${pad(date.getMonth() + 1)} às ${pad(date.getHours())}h${pad(date.getMinutes())}`;
+  return formatDateTime(date);
 }
 
 function filterString(edit) {
