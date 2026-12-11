@@ -172,6 +172,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
       await callApi("/api/enqueue", {
         nicho: item.nicho, tipo: item.kind, url: item.finalUrl,
         legenda: item.legenda, hashtags: item.hashtags,
+        ...(item.scheduleAt ? { publishAt: new Date(item.scheduleAt).toISOString() } : {}),
       });
       setItems((prev) => prev.filter((i) => i.id !== item.id));
       refresh();
@@ -627,6 +628,20 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
           <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10, display: "flex", gap: 8 }}>
             <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} /> <span>{item.error}</span>
           </div>
+        )}
+
+        {item.status === "ready" && (
+          <>
+            <label style={labelStyle}>Publicar em (opcional)</label>
+            <input
+              type="datetime-local" value={item.scheduleAt || ""}
+              onChange={(e) => onChange({ scheduleAt: e.target.value })}
+              style={{ ...inputStyle, maxWidth: 240 }}
+            />
+            <div style={{ color: C.steel, fontSize: 12, marginTop: 4 }}>
+              {item.scheduleAt ? "Sai à hora escolhida." : "Vazio: sai no próximo horário livre do template."}
+            </div>
+          </>
         )}
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>

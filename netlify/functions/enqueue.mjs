@@ -60,9 +60,15 @@ export default async (req) => {
   const pending = await select("posts", `user_id=eq.${user.id}&status=in.(queued,processing)&order=publish_at.desc&limit=1&select=publish_at`);
   const lastMs = pending.length ? Date.parse(pending[0].publish_at) : 0;
   const after = Math.max(Date.now() + MIN_LEAD_MS, lastMs);
+  // O cliente pode escolher o dia e a hora; sem escolha, usa o próximo horário livre.
+  const chosen = body.publishAt ? Date.parse(String(body.publishAt)) : NaN;
+  if (body.publishAt && !Number.isFinite(chosen)) return fail("A data escolhida não é válida.");
+  if (Number.isFinite(chosen) && (chosen < Date.now() + MIN_LEAD_MS - 60000 || chosen > Date.now() + 366 * 86400000)) {
+    return fail("Escolhe uma data a partir de daqui a 10 minutos e até um ano.");
+  }
   let publishAt;
   try {
-    publishAt = nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone, Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0);
+    publishAt = Number.isFinite(chosen) ? chosen : nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone, Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0);
   } catch (err) {
     return fail(err.message);
   }

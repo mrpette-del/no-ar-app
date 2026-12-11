@@ -166,6 +166,10 @@ const mk = (token, o = {}) => enqueue(req("/api/enqueue", { method: "POST", toke
   assert.equal((await mk("tokenA")).status, 409, "sem Instagram ligado");
   db.instagram_accounts.push({ user_id: A, ig_user_id: "IGD", username: "x", token_enc: "x", needs_reconnect: false });
   const rd = await mk("tokenA"); assert.equal(rd.status, 200, "Instagram pelo login unificado"); assert.deepEqual((await body(rd)).networks, ["instagram"]);
+  const soon = new Date(Date.now() + 3 * 3600000).toISOString();
+  const rc = await mk("tokenA", { publishAt: soon }); assert.equal(rc.status, 200, "data escolhida"); assert.equal(Date.parse((await body(rc)).publishAt), Date.parse(soon));
+  assert.equal((await mk("tokenA", { publishAt: new Date(Date.now() - 3600000).toISOString() })).status, 400, "data no passado");
+  assert.equal((await mk("tokenA", { publishAt: "lixo" })).status, 400, "data inválida");
   db.instagram_accounts.length = 0; db.posts.length = 0; db.profiles[0].posts_used = 0;
   db.social_accounts.push({ user_id: A, fb_page_id: "P1", page_name: "Declac", ig_user_id: "IG1", ig_username: "declac.pt", token_enc: sec.encrypt("PAGE-TOKEN"), needs_reconnect: false });
   assert.equal((await mk("tokenA", { url: `https://res.cloudinary.com/democloud/image/upload/no-ar/${B}/x.jpg` })).status, 400);
