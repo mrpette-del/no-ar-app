@@ -4,8 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/analyze.mjs": { "maxDuration": 60 },
-    "api/publish-scheduled.mjs": { "maxDuration": 60 }
+    "api/[...path].mjs": { "maxDuration": 60 }
   },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
