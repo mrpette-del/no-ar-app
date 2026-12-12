@@ -28,7 +28,11 @@ function sampleTimes(duration, perVideo) {
 export function cleanSegments(raw, videos, target) {
   const out = [];
   let total = 0;
-  for (const s of Array.isArray(raw) ? raw : []) {
+  // A montagem segue a ordem em que os vídeos foram inseridos (e o tempo dentro de cada um).
+  const ordered = (Array.isArray(raw) ? raw : []).map((s, i) => ({ s, i }))
+    .sort((a, b) => (Number(a.s?.video) - Number(b.s?.video)) || (Number(a.s?.inicio) - Number(b.s?.inicio)) || (a.i - b.i))
+    .map((x) => x.s);
+  for (const s of ordered) {
     const v = videos[Math.round(Number(s?.video)) - 1];
     if (!v) continue;
     const start = Math.max(0, Number(s.inicio));
