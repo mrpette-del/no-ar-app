@@ -1,6 +1,7 @@
 import { requireUser, readJson, json, fail, clamp, cleanText } from "../lib/shared.mjs";
 import { loadProfile, planInfo } from "../lib/account.mjs";
 import { rpc } from "../lib/db.mjs";
+import { montageUrl } from "../../src/lib/montage.js";
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 const TARGETS = [15, 30, 45, 60];
@@ -123,5 +124,16 @@ export default async (req) => {
     await refund();
     return fail("A IA não conseguiu escolher excertos. Tenta outra vez.", 502);
   }
+
+  // Confirma já aqui que o Cloudinary aceita a junção; se recusar, mostra o motivo exato.
+  try {
+    const probe = await fetch(montageUrl({ cloudName: cloud, segments }), { method: "HEAD", signal: AbortSignal.timeout(40000) });
+    if ([400, 401, 403, 404].includes(probe.status)) {
+      await refund();
+      const reason = probe.headers.get("x-cld-error") || "sem detalhe";
+      return fail(`O Cloudinary recusou juntar os vídeos (${probe.status}): ${reason}`, 502);
+    }
+  } catch { /* sem resposta a tempo: segue, a app espera pelo ficheiro */ }
+
   return json({ cloudName: cloud, segments, seconds: Math.round(segments.reduce((a, s) => a + s.dur, 0)) });
 };

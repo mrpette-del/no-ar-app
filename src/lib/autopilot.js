@@ -1,3 +1,4 @@
+import { montageUrl } from "./montage.js";
 import { formatDateTime } from "./i18n.js";
 // Lógica do Modo Automático: upload para o Cloudinary, edição aplicada ao ficheiro final
 // e chamadas às funções do servidor (autenticadas com a sessão do utilizador).
@@ -214,29 +215,13 @@ function effectParts(edicao) {
 
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
 export function finalUrl(asset, edicao) {
-  if (asset.segments?.length) return montageUrl(asset, edicao);
+  if (asset.segments?.length) return montageUrl(asset, effectParts(edicao));
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
   const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
   const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
   const chain = [crop, ...effectParts(edicao), quality].join("/");
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;
-}
-
-// Montagem: junta excertos de vários vídeos num só Reel, tudo no próprio endereço do Cloudinary.
-// O primeiro excerto é o vídeo base; os outros entram em sequência (fl_splice) e cada um é
-// recortado e ajustado a 9:16 para terem todos o mesmo tamanho.
-function montageUrl({ cloudName, segments }, edicao) {
-  const out = OUTPUT.video;
-  const crop = `ar_${out.aspect},c_fill,w_${out.width}`;
-  const num = (n) => Number(n).toFixed(1);
-  const [first, ...rest] = segments;
-  const chain = [`so_${num(first.start)},du_${num(first.dur)}`, crop];
-  for (const s of rest) {
-    chain.push(`du_${num(s.dur)},so_${num(s.start)},fl_splice,l_video:${s.publicId.replace(/\//g, ":")}`, crop, "fl_layer_apply");
-  }
-  chain.push(...effectParts(edicao), "q_auto,vc_h264,ac_aac");
-  return `https://res.cloudinary.com/${cloudName}/video/upload/${chain.join("/")}/${first.publicId}.mp4`;
 }
 
 // Imagem pequena (foto, ou um fotograma do vídeo) que a IA analisa.
