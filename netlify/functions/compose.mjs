@@ -57,6 +57,17 @@ export default async (req) => {
   const body = await readJson(req);
   if (!body) return fail("Pedido inválido.");
 
+  // Diagnóstico: o servidor testa um endereço do Cloudinary e devolve o motivo da recusa.
+  if (typeof body.probe === "string") {
+    if (!body.probe.startsWith(`https://res.cloudinary.com/${cloud}/`)) return fail("Endereço inválido.");
+    try {
+      const r = await fetch(body.probe, { method: "GET", headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(40000) });
+      return json({ status: r.status, reason: r.headers.get("x-cld-error") || "" });
+    } catch (e) {
+      return json({ status: 0, reason: String(e?.message || e) });
+    }
+  }
+
   const target = TARGETS.includes(Number(body.target)) ? Number(body.target) : 30;
   const list = Array.isArray(body.videos) ? body.videos.slice(0, MAX_VIDEOS) : [];
   const videos = list.map((v) => ({ publicId: String(v?.publicId || ""), duration: Number(v?.duration) }));

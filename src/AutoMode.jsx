@@ -156,7 +156,17 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
     patch(id, { status: "editing" });
     const url = finalUrl(asset, result.edicao);
-    await waitForAsset(url, asset.resourceType);
+    try {
+      await waitForAsset(url, asset.resourceType);
+    } catch (err) {
+      if (asset.segments?.length && /\(40\d\)/.test(err.message)) {
+        try {
+          const d = await callApi("/api/compose", { probe: url });
+          throw new Error(`${err.message} Cloudinary: ${d.status} ${d.reason || "sem detalhe"}`);
+        } catch (e2) { throw e2; }
+      }
+      throw err;
+    }
 
     const fields = {
       status: "ready", finalUrl: url, legenda: result.legenda, hashtags: result.hashtags,
