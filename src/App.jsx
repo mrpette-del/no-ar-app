@@ -1169,13 +1169,13 @@ function AuthScreen() {
   };
 
   const inputStyle = {
-    width: "100%", background: "#17111D", border: "1px solid rgba(255,255,255,0.14)",
+    width: "100%", boxSizing: "border-box", background: "#17111D", border: "1px solid rgba(255,255,255,0.14)",
     borderRadius: 8, padding: "12px 14px", color: "#FFF8F5", fontSize: 14,
     fontFamily: "'IBM Plex Sans', sans-serif", marginTop: 6,
   };
   const labelStyle = { fontSize: 12, textTransform: "uppercase", color: "#A99CAD", display: "block" };
   const primaryBtnStyle = {
-    width: "100%", padding: "13px", borderRadius: 8, border: "none", marginTop: 6,
+    width: "100%", boxSizing: "border-box", padding: "13px", borderRadius: 8, border: "none", marginTop: 6,
     background: "linear-gradient(115deg, #FFB21A 0%, #FF5A32 42%, #FF176B 100%)", color: "#09070B", fontSize: 14, fontWeight: 600,
     textTransform: "uppercase", cursor: "pointer", letterSpacing: "0.02em",
   };
