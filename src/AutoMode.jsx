@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { LANGS } from "./lib/translations.js";
 import {
   Upload, Loader2, Check, CheckCheck, X as XIcon, RefreshCw, Settings, Sparkles, Clock,
-  AlertTriangle, Image as ImageIcon, Video as VideoIcon, Trash2, Instagram, Link2,
+  AlertTriangle, Image as ImageIcon, Video as VideoIcon, Trash2, Instagram, Link2, Music,
 } from "lucide-react";
 import ConnectAccounts from "./ConnectAccounts.jsx";
+import { MUSIC_STYLES } from "./lib/music.js";
 import {
   PROFILE_PRESETS, loadItems, saveItems, makeId, formatSlot, callApi,
   uploadToCloudinary, finalUrl, analysisUrl, waitForAsset,
@@ -176,6 +177,18 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     refresh();
     return fields;
   }, [patch, refresh]);
+
+  // Junta (ou retira) a banda sonora: gera outra vez o endereço do vídeo final com a música.
+  const applyMusic = useCallback(async (item, music) => {
+    patch(item.id, { status: "editing", error: "" });
+    try {
+      const url = finalUrl(item.asset, item.edicao, music);
+      await waitForAsset(url, "video");
+      patch(item.id, { status: "ready", finalUrl: url, music });
+    } catch (err) {
+      patch(item.id, { status: "ready", error: err.message });
+    }
+  }, [patch]);
 
   // Impede que o mesmo post seja enviado duas vezes (duplo toque, "Aprovar todos" + auto-aprovação).
   const approve = useCallback(async (item) => {
@@ -419,6 +432,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
                     onChange={(fields) => patch(item.id, fields)}
                     onApprove={() => approve(item)} onRemove={() => remove(item.id)}
                     onRetry={() => retry(item)} onNewCaption={() => newCaption(item)}
+                    onApplyMusic={(music) => applyMusic(item, music)}
                   />
                 ))}
               </div>
@@ -643,9 +657,115 @@ function QueueCard({ post, onCancel }) {
   );
 }
 
+/* ---------- banda sonora ---------- */
+
+function MusicPicker({ item, onApply }) {
+  const [open, setOpen] = useState(false);
+  const [style, setStyle] = useState("");
+  const [search, setSearch] = useState("");
+  const [volume, setVolume] = useState(item.music?.volume ?? 70);
+  const [keepOriginal, setKeepOriginal] = useState(item.music?.keepOriginal ?? false);
+  const [state, setState] = useState({ loading: false, configured: null, tracks: [], error: "" });
+  const [playing, setPlaying] = useState("");
+  const audioRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    setState((s) => ({ ...s, loading: true, error: "" }));
+    callApi("/api/music", { style, q: search })
+      .then((d) => alive && setState({ loading: false, configured: d.configured, tracks: d.tracks || [], error: "" }))
+      .catch((e) => alive && setState({ loading: false, configured: null, tracks: [], error: e.message }));
+    return () => { alive = false; };
+  }, [open, style, search]);
+
+  useEffect(() => () => audioRef.current?.pause(), []);
+
+  const preview = (t) => {
+    audioRef.current?.pause();
+    if (playing === t.id) { setPlaying(""); return; }
+    audioRef.current = new Audio(t.previewUrl);
+    audioRef.current.play().catch(() => {});
+    audioRef.current.onended = () => setPlaying("");
+    setPlaying(t.id);
+  };
+  const choose = (t) => {
+    audioRef.current?.pause();
+    setPlaying("");
+    onApply({ publicId: t.publicId, title: t.title, volume, keepOriginal });
+    setOpen(false);
+  };
+  const chip = (active) => ({
+    padding: "6px 12px", borderRadius: 999, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap",
+    border: `1px solid ${active ? C.red : C.line}`, background: active ? "rgba(255,59,92,0.15)" : C.raised, color: C.text,
+  });
+
+  return (
+    <div style={{ marginTop: 14 }}>
+      <label style={labelStyle}>Música</label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
+        <button type="button" onClick={() => setOpen((o) => !o)} style={chip(open)}>
+          <Music size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+          {item.music?.title || "Escolher música"}
+        </button>
+        {item.music && (
+          <button type="button" onClick={() => onApply(null)} style={chip(false)}>Sem música</button>
+        )}
+      </div>
+
+      {open && (
+        <div style={{ marginTop: 10, background: C.raised, border: `1px solid ${C.line}`, borderRadius: 12, padding: 12 }}>
+          <input
+            type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar música" style={inputStyle}
+          />
+          <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0" }}>
+            <button type="button" onClick={() => setStyle("")} style={chip(!style)}>Todas</button>
+            {MUSIC_STYLES.map((s) => (
+              <button key={s} type="button" onClick={() => setStyle(s)} style={chip(style === s)}>{s}</button>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+            <label style={{ fontSize: 13, color: C.steel, display: "flex", alignItems: "center", gap: 8 }}>
+              Volume
+              <input type="range" min="10" max="100" value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
+            </label>
+            <label style={{ fontSize: 13, color: C.steel, display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} />
+              Manter o som original
+            </label>
+          </div>
+
+          {state.loading && <div style={{ color: C.steel, fontSize: 13 }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> A carregar…</div>}
+          {state.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{state.error}</div>}
+          {!state.loading && state.configured === false && (
+            <div style={{ color: C.steel, fontSize: 13 }}>A biblioteca de músicas fica disponível em breve.</div>
+          )}
+          {!state.loading && state.configured && state.tracks.length === 0 && (
+            <div style={{ color: C.steel, fontSize: 13 }}>Não há músicas para esta pesquisa.</div>
+          )}
+          <div style={{ display: "grid", gap: 8 }}>
+            {state.tracks.map((t) => (
+              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, background: C.panel, borderRadius: 10, padding: "8px 10px" }}>
+                <button type="button" onClick={() => preview(t)} style={chip(playing === t.id)}>{playing === t.id ? "Parar" : "Ouvir"}</button>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</div>
+                  <div style={{ fontSize: 12, color: C.steel }}>{[t.style, t.bpm ? `${t.bpm} BPM` : ""].filter(Boolean).join(" · ")}</div>
+                </div>
+                <button type="button" onClick={() => choose(t)} style={{ ...chip(false), borderColor: C.red }}>Usar</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------- cartão de cada post em preparação ---------- */
 
-function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }) {
+function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, onApplyMusic }) {
   const busy = BUSY.includes(item.status);
   const isVideo = item.kind === "Vídeo";
   const media = item.finalUrl || item.localUrl;
@@ -702,6 +822,10 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption }
               style={{ ...inputStyle, opacity: item.status === "ready" ? 1 : 0.7 }}
             />
           </>
+        )}
+
+        {item.status === "ready" && isVideo && item.asset && (
+          <MusicPicker item={item} onApply={onApplyMusic} />
         )}
 
         {item.error && (

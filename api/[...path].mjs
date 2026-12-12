@@ -2,6 +2,7 @@
 // aceita 12 funções por deploy; assim a app conta como 1.
 import analyze from "../netlify/functions/analyze.mjs";
 import compose from "../netlify/functions/compose.mjs";
+import music from "../netlify/functions/music.mjs";
 import deleteAccount from "../netlify/functions/delete-account.mjs";
 import enqueue from "../netlify/functions/enqueue.mjs";
 import instagramCallback from "../netlify/functions/instagram-callback.mjs";
@@ -45,6 +46,7 @@ const ROUTES = {
   "instagram-callback": instagramCallback,
   "instagram-connect": instagramConnect,
   "instagram-disconnect": instagramDisconnect,
+  music,
   "meta-callback": metaCallback,
   "meta-connect": metaConnect,
   "meta-disconnect": metaDisconnect,

@@ -1,4 +1,5 @@
 import { montageUrl } from "./montage.js";
+import { musicParts, assetSeconds } from "./music.js";
 import { formatDateTime } from "./i18n.js";
 // Lógica do Modo Automático: upload para o Cloudinary, edição aplicada ao ficheiro final
 // e chamadas às funções do servidor (autenticadas com a sessão do utilizador).
@@ -214,13 +215,14 @@ function effectParts(edicao) {
 }
 
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
-export function finalUrl(asset, edicao) {
-  if (asset.segments?.length) return montageUrl(asset, effectParts(edicao));
+export function finalUrl(asset, edicao, music) {
+  const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset)) : [];
+  if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio]);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
   const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
   const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
-  const chain = [crop, ...effectParts(edicao), quality].join("/");
+  const chain = [crop, ...effectParts(edicao), ...audio, quality].join("/");
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;
 }
 
