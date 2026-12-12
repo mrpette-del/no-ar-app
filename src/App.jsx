@@ -413,15 +413,11 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
       <div
         style={{
           maxWidth: 1180, margin: "0 auto", padding: "28px 24px 80px",
-          display: "grid", gridTemplateColumns: "180px 1fr 340px",
-          gridTemplateAreas: `"sidebar content preview"`, gap: 32,
+          display: "grid", gridTemplateColumns: "1fr 340px",
+          gridTemplateAreas: `"content preview"`, gap: 32,
         }}
         className="noar-grid"
       >
-        <div style={{ gridArea: "sidebar", minWidth: 0 }}>
-          <VerticalPipeline step={step} setStep={setStep} />
-        </div>
-
         <div style={{ gridArea: "content", minWidth: 0 }}>
           {step === 1 && (
             <StepUpload
@@ -491,8 +487,8 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
       <style>{`
         @media (max-width: 980px) {
           .noar-grid {
-            grid-template-columns: 56px 1fr !important;
-            grid-template-areas: "sidebar content" "sidebar preview" !important;
+            grid-template-columns: 1fr !important;
+            grid-template-areas: "content" "preview" !important;
             row-gap: 28px !important;
             padding-left: 16px !important;
             padding-right: 16px !important;
