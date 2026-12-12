@@ -121,36 +121,74 @@ async function shrinkImageIfNeeded(file) {
   }
 }
 
+const CHUNK_BYTES = 6 * 1024 * 1024; // o Cloudinary exige pelo menos 5 MB por pedaço
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Envia um pedido ao Cloudinary; falhas de rede (comuns no telemóvel) repetem até 3 vezes.
+async function postForm(url, form, headers, onProgress) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await wait(1500 * attempt);
+    try {
+      return await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", url);
+        for (const [k, v] of Object.entries(headers || {})) xhr.setRequestHeader(k, v);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+        };
+        xhr.onerror = () => reject(Object.assign(new Error("Falha na ligação durante o envio do ficheiro."), { retry: true }));
+        xhr.ontimeout = xhr.onerror;
+        xhr.onload = () => {
+          let data = null;
+          try { data = JSON.parse(xhr.responseText); } catch { /* sem JSON */ }
+          if (xhr.status >= 200 && xhr.status < 300) resolve(data || {});
+          else reject(Object.assign(new Error(data?.error?.message || `O envio falhou (${xhr.status}).`), { retry: xhr.status >= 500 }));
+        };
+        xhr.send(form);
+      });
+    } catch (err) {
+      lastError = err;
+      if (!err.retry) break;
+    }
+  }
+  throw lastError;
+}
+
 export async function uploadToCloudinary(file, onProgress) {
   const sign = await callApi("/api/sign-upload", {});
   const toSend = file.type.startsWith("image/") ? await shrinkImageIfNeeded(file) : file;
+  const url = `https://api.cloudinary.com/v1_1/${sign.cloudName}/auto/upload`;
+  const params = () => {
+    const form = new FormData();
+    form.append("api_key", sign.apiKey);
+    form.append("timestamp", String(sign.timestamp));
+    form.append("folder", sign.folder);
+    form.append("signature", sign.signature);
+    return form;
+  };
 
-  const form = new FormData();
-  form.append("file", toSend);
-  form.append("api_key", sign.apiKey);
-  form.append("timestamp", String(sign.timestamp));
-  form.append("folder", sign.folder);
-  form.append("signature", sign.signature);
-
-  const result = await new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", `https://api.cloudinary.com/v1_1/${sign.cloudName}/auto/upload`);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
-    };
-    xhr.onerror = () => reject(new Error("Falha na ligação durante o envio do ficheiro."));
-    xhr.onload = () => {
-      let data = null;
-      try {
-        data = JSON.parse(xhr.responseText);
-      } catch {
-        /* sem JSON */
-      }
-      if (xhr.status >= 200 && xhr.status < 300 && data?.public_id) resolve(data);
-      else reject(new Error(data?.error?.message || `O envio falhou (${xhr.status}).`));
-    };
-    xhr.send(form);
-  });
+  let result;
+  if (toSend.size <= CHUNK_BYTES * 1.5) {
+    const form = params();
+    form.append("file", toSend);
+    result = await postForm(url, form, null, onProgress);
+  } else {
+    // Ficheiros grandes (vídeos) vão aos pedaços: se a rede falhar, só se repete o pedaço.
+    const uploadId = makeId();
+    const total = toSend.size;
+    for (let start = 0; start < total; start += CHUNK_BYTES) {
+      const end = Math.min(start + CHUNK_BYTES, total);
+      const form = params();
+      form.append("file", toSend.slice(start, end), toSend.name || "video.mp4");
+      result = await postForm(
+        url, form,
+        { "X-Unique-Upload-Id": uploadId, "Content-Range": `bytes ${start}-${end - 1}/${total}` },
+        (p) => onProgress?.((start + p * (end - start)) / total),
+      );
+    }
+  }
+  if (!result?.public_id) throw new Error("O envio falhou. Tenta outra vez.");
 
   return {
     cloudName: sign.cloudName,
