@@ -463,3 +463,19 @@ const expectSummary = (s, e) => assert.deepEqual(s, { ...{ started: 0, published
   assert.equal((await idis(req("/api/instagram-disconnect", { method: "POST", token: "tokenA", body: {} }))).status, 200);
   assert.equal(db.instagram_accounts.length, 0);
 }
+
+/* ---------- montagem: validação dos excertos da IA ---------- */
+{
+  const { cleanSegments } = await import("../netlify/functions/compose.mjs");
+  const vids = [{ publicId: "no-ar/u/a", duration: 10 }, { publicId: "no-ar/u/b", duration: 6 }];
+  const segs = cleanSegments([
+    { video: 1, inicio: 2, duracao: 4 },
+    { video: 2, inicio: 5.8, duracao: 3 },   // quase no fim: descartado
+    { video: 3, inicio: 0, duracao: 3 },     // vídeo inexistente
+    { video: 2, inicio: 1, duracao: 20 },    // limita a 8 s e ao que resta do vídeo
+    { video: 1, inicio: 0, duracao: 0.2 },   // curto demais
+  ], vids, 30);
+  assert.deepEqual(segs, [{ publicId: "no-ar/u/a", start: 2, dur: 4 }, { publicId: "no-ar/u/b", start: 1, dur: 5 }]);
+  assert.deepEqual(cleanSegments([{ video: 1, inicio: 0, duracao: 5 }, { video: 2, inicio: 0, duracao: 5 }], vids, 8).map((s) => s.dur), [5, 4], "corta o último para caber no total");
+  assert.deepEqual(cleanSegments("x", vids, 30), []);
+}

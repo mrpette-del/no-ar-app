@@ -175,7 +175,9 @@ function effectParts(edicao) {
 }
 
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
-export function finalUrl({ cloudName, publicId, resourceType }, edicao) {
+export function finalUrl(asset, edicao) {
+  if (asset.segments?.length) return montageUrl(asset, edicao);
+  const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
   const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
   const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
@@ -183,9 +185,32 @@ export function finalUrl({ cloudName, publicId, resourceType }, edicao) {
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;
 }
 
+// Montagem: junta excertos de vários vídeos num só Reel, tudo no próprio endereço do Cloudinary.
+// O primeiro excerto é o vídeo base; os outros entram em sequência (fl_splice) e cada um é
+// recortado e ajustado a 9:16 para terem todos o mesmo tamanho.
+function montageUrl({ cloudName, segments }, edicao) {
+  const out = OUTPUT.video;
+  const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
+  const num = (n) => Number(n).toFixed(1);
+  const [first, ...rest] = segments;
+  const chain = [`so_${num(first.start)},du_${num(first.dur)}`, crop];
+  for (const s of rest) {
+    chain.push(`du_${num(s.dur)},so_${num(s.start)},fl_splice,l_video:${s.publicId.replace(/\//g, ":")}`, crop, "fl_layer_apply");
+  }
+  chain.push(...effectParts(edicao), "q_auto,vc_h264,ac_aac");
+  return `https://res.cloudinary.com/${cloudName}/video/upload/${chain.join("/")}/${first.publicId}.mp4`;
+}
+
 // Imagem pequena (foto, ou um fotograma do vídeo) que a IA analisa.
-export function analysisUrl({ cloudName, publicId, resourceType }) {
-  const frame = resourceType === "video" ? "so_1," : "";
+export function analysisUrl(asset) {
+  const { cloudName, resourceType } = asset;
+  let { publicId } = asset;
+  let frame = resourceType === "video" ? "so_1," : "";
+  if (asset.segments?.length) {
+    const s = asset.segments[0];
+    publicId = s.publicId;
+    frame = `so_${(s.start + Math.min(1, s.dur / 2)).toFixed(1)},`;
+  }
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${frame}c_limit,w_1000,q_auto,f_jpg/${publicId}.jpg`;
 }
 

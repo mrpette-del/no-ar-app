@@ -88,6 +88,8 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   const [notice, setNotice] = useState("");
 
   const inputRef = useRef(null);
+  const montageRef = useRef(null);
+  const [montageTarget, setMontageTarget] = useState(30);
   const accountRef = useRef(null);
   const pendingRef = useRef([]);
   const runningRef = useRef(0);
@@ -248,6 +250,45 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     created.forEach((item) => enqueueTask(() => runFile(item)));
   };
 
+  /* ---------- montagem: vários vídeos → um só Reel escolhido pela IA ---------- */
+
+  const runMontage = useCallback(async (item, files, target) => {
+    try {
+      const assets = [];
+      for (let i = 0; i < files.length; i++) {
+        assets.push(await uploadToCloudinary(files[i], (p) => patch(item.id, { progress: (i + p) / files.length })));
+      }
+      patch(item.id, { status: "analyzing" });
+      const plan = await callApi("/api/compose", {
+        target, videos: assets.map((a) => ({ publicId: a.publicId, duration: a.duration })),
+      });
+      const asset = { cloudName: plan.cloudName, resourceType: "video", publicId: plan.segments[0].publicId, segments: plan.segments };
+      patch(item.id, { asset });
+      await finish(item, asset);
+    } catch (err) {
+      patch(item.id, { status: "error", error: err.message });
+    }
+  }, [finish, patch]);
+
+  const addMontage = (fileList) => {
+    const acc = accountRef.current;
+    if (!acc) return setNotice("Ainda a carregar a tua conta. Tenta daqui a um instante.");
+    if (!acc.profile.business.nome) { onNavigate("definicoes"); return setNotice("Antes de começar, preenche o perfil do teu negócio."); }
+    if (!usableNetworks(acc).length) {
+      onNavigate("redes");
+      return setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
+    }
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("video/")).slice(0, 8);
+    if (files.length < 2) return setNotice("Escolhe pelo menos 2 vídeos para a montagem.");
+    setNotice("");
+    const item = {
+      id: makeId(), name: `Montagem (${files.length} vídeos)`, kind: "Vídeo",
+      localUrl: URL.createObjectURL(files[0]), status: "uploading", progress: 0,
+    };
+    setItems((prev) => [item, ...prev]);
+    enqueueTask(() => runMontage(item, files, montageTarget));
+  };
+
   const retry = (item) => {
     if (item.asset) enqueueTask(() => finish(item, item.asset).catch((e) => patch(item.id, { status: "error", error: e.message })));
     else if (item.file) enqueueTask(() => runFile(item));
@@ -328,6 +369,26 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
               ref={inputRef} type="file" multiple accept="image/*,video/*" style={{ display: "none" }}
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
+            />
+          </div>
+
+          <div style={{ marginTop: 14, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}`, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Montagem com IA</div>
+              <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Escolhe vários vídeos (2 a 8). A IA escolhe os melhores excertos e junta-os num só Reel.</div>
+            </div>
+            <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
+              <option value={15}>15 s</option>
+              <option value={30}>30 s</option>
+              <option value={45}>45 s</option>
+              <option value={60}>60 s</option>
+            </select>
+            <button type="button" style={primaryBtn} onClick={() => { setNotice(""); montageRef.current?.click(); }}>
+              <Sparkles size={15} /> Criar montagem
+            </button>
+            <input
+              ref={montageRef} type="file" multiple accept="video/*" style={{ display: "none" }}
+              onChange={(e) => { addMontage(e.target.files); e.target.value = ""; }}
             />
           </div>
 

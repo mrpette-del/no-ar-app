@@ -11,6 +11,12 @@ export const LANGS = [
 ];
 
 export const ROWS = [
+  ["Montagem com IA", "AI montage", "Montage par IA", "Montaje con IA", "Montaggio con l'IA", "Монтаж с ИИ", "AI 智能剪辑", "AIモンタージュ"],
+  ["Escolhe vários vídeos (2 a 8). A IA escolhe os melhores excertos e junta-os num só Reel.", "Choose several videos (2 to 8). The AI picks the best moments and joins them into a single Reel.", "Choisis plusieurs vidéos (2 à 8). L'IA sélectionne les meilleurs extraits et les assemble en un seul Reel.", "Elige varios vídeos (2 a 8). La IA elige los mejores fragmentos y los une en un solo Reel.", "Scegli più video (da 2 a 8). L'IA sceglie i momenti migliori e li unisce in un unico Reel.", "Выберите несколько видео (от 2 до 8). ИИ выберет лучшие фрагменты и соберёт их в один Reels.", "选择多个视频(2 到 8 个)。AI 会挑选精彩片段并合成一个 Reel。", "複数の動画(2〜8本)を選ぶと、AIが見どころを選んで1本のリールにまとめます。"],
+  ["Criar montagem", "Create montage", "Créer le montage", "Crear montaje", "Crea montaggio", "Создать монтаж", "创建剪辑", "モンタージュを作成"],
+  ["Escolhe pelo menos 2 vídeos para a montagem.", "Choose at least 2 videos for the montage.", "Choisis au moins 2 vidéos pour le montage.", "Elige al menos 2 vídeos para el montaje.", "Scegli almeno 2 video per il montaggio.", "Выберите минимум 2 видео для монтажа.", "请至少选择 2 个视频用于剪辑。", "モンタージュには2本以上の動画を選んでください。"],
+  ["Escolhe pelo menos 2 vídeos.", "Choose at least 2 videos.", "Choisis au moins 2 vidéos.", "Elige al menos 2 vídeos.", "Scegli almeno 2 video.", "Выберите минимум 2 видео.", "请至少选择 2 个视频。", "2本以上の動画を選んでください。"],
+  ["A IA não conseguiu escolher excertos. Tenta outra vez.", "The AI couldn't pick any clips. Try again.", "L'IA n'a pas réussi à choisir des extraits. Réessaie.", "La IA no pudo elegir fragmentos. Inténtalo de nuevo.", "L'IA non è riuscita a scegliere i momenti. Riprova.", "ИИ не смог выбрать фрагменты. Повторите попытку.", "AI 未能选出片段,请重试。", "AIが場面を選べませんでした。もう一度お試しください。"],
   ["Planos", "Plans", "Offres", "Planes", "Piani", "Тарифы", "套餐", "プラン"],
   ["Escolhe o plano que serve o teu negócio.", "Choose the plan that fits your business.", "Choisis l'offre qui convient à ton activité.", "Elige el plan que se adapta a tu negocio.", "Scegli il piano adatto alla tua attività.", "Выберите тариф для вашего бизнеса.", "选择适合你业务的套餐。", "ビジネスに合ったプランを選んでください。"],
   ["Básico", "Basic", "Basique", "Básico", "Base", "Базовый", "基础版", "ベーシック"],

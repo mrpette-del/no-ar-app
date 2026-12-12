@@ -1,6 +1,7 @@
 // Um único ponto de entrada para toda a API. O plano gratuito do Vercel só
 // aceita 12 funções por deploy; assim a app conta como 1.
 import analyze from "../netlify/functions/analyze.mjs";
+import compose from "../netlify/functions/compose.mjs";
 import deleteAccount from "../netlify/functions/delete-account.mjs";
 import enqueue from "../netlify/functions/enqueue.mjs";
 import instagramCallback from "../netlify/functions/instagram-callback.mjs";
@@ -38,6 +39,7 @@ async function publishScheduled(request) {
 
 const ROUTES = {
   analyze,
+  compose,
   "delete-account": deleteAccount,
   enqueue,
   "instagram-callback": instagramCallback,
