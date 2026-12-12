@@ -383,6 +383,13 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
         <ConnectAccounts embedded account={account} onSaved={(snapshot) => setAccount(snapshot)} onRefresh={refresh} onContinue={() => onNavigate("painel")} />
       )}
 
+      {view === "planos" && (
+        <>
+          {title("Planos", "Escolhe o plano que serve o teu negócio.")}
+          <PlansView current={account?.plan?.label} />
+        </>
+      )}
+
       {view === "definicoes" && account && (
         <>
           {title("Templates", "Guarda vários templates e escolhe qual está ativo.")}
@@ -856,6 +863,37 @@ function SettingsPanel({ account, onSaved, onClose }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+
+/* ---------- planos e preços (informativo: o pagamento ainda não está ligado) ---------- */
+
+const PLAN_CARDS = [
+  { id: "basico", name: "Básico", price: "19", items: ["1 negócio", "20 posts por mês", "Legendas e edição com IA", "Instagram, Facebook e TikTok"] },
+  { id: "pro", name: "Pro", price: "29", featured: true, items: ["1 negócio", "Posts ilimitados", "Vários templates", "Legendas em 8 idiomas", "Instagram, Facebook e TikTok"] },
+  { id: "agencia", name: "Agência", price: "59", items: ["Vários negócios na mesma conta", "Posts ilimitados", "Vários templates", "Legendas em 8 idiomas", "Apoio prioritário"] },
+];
+
+function PlansView({ current }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16, maxWidth: 900 }}>
+      {PLAN_CARDS.map((p) => (
+        <div key={p.id} style={{ background: C.panel, border: `1px solid ${p.featured ? C.amber : C.line}`, borderRadius: 18, padding: 20, display: "flex", flexDirection: "column" }}>
+          <div className="osw" style={{ fontSize: 15, textTransform: "uppercase", color: p.featured ? C.amber : C.steel }}>{p.name}</div>
+          <div style={{ marginTop: 10, display: "flex", alignItems: "baseline", gap: 6 }}>
+            <span className="osw" style={{ fontSize: 34 }}>{p.price} €</span>
+            <span style={{ color: C.steel, fontSize: 13 }}>/ mês</span>
+          </div>
+          <div style={{ color: C.steel, fontSize: 12, marginTop: 2 }}>IVA incluído</div>
+          <ul style={{ margin: "16px 0", paddingLeft: 18, fontSize: 14, lineHeight: 1.7, flex: 1 }}>
+            {p.items.map((i) => <li key={i}>{i}</li>)}
+          </ul>
+          <button type="button" disabled style={{ ...ghostBtn, opacity: 0.6, cursor: "default", justifyContent: "center" }}>Em breve</button>
+        </div>
+      ))}
+      {current && <div style={{ gridColumn: "1 / -1", color: C.steel, fontSize: 13 }}>Plano atual: {current}</div>}
     </div>
   );
 }

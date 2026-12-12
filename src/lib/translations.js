@@ -11,6 +11,22 @@ export const LANGS = [
 ];
 
 export const ROWS = [
+  ["Planos", "Plans", "Offres", "Planes", "Piani", "Тарифы", "套餐", "プラン"],
+  ["Escolhe o plano que serve o teu negócio.", "Choose the plan that fits your business.", "Choisis l'offre qui convient à ton activité.", "Elige el plan que se adapta a tu negocio.", "Scegli il piano adatto alla tua attività.", "Выберите тариф для вашего бизнеса.", "选择适合你业务的套餐。", "ビジネスに合ったプランを選んでください。"],
+  ["Básico", "Basic", "Basique", "Básico", "Base", "Базовый", "基础版", "ベーシック"],
+  ["Agência", "Agency", "Agence", "Agencia", "Agenzia", "Агентство", "机构版", "エージェンシー"],
+  ["/ mês", "/ month", "/ mois", "/ mes", "/ mese", "/ мес.", "/ 月", "/ 月"],
+  ["IVA incluído", "VAT included", "TVA incluse", "IVA incluido", "IVA inclusa", "НДС включён", "含增值税", "VAT込み"],
+  ["1 negócio", "1 business", "1 entreprise", "1 negocio", "1 attività", "1 бизнес", "1 个业务", "1ビジネス"],
+  ["20 posts por mês", "20 posts per month", "20 publications par mois", "20 publicaciones al mes", "20 post al mese", "20 публикаций в месяц", "每月 20 条帖子", "月20投稿"],
+  ["Posts ilimitados", "Unlimited posts", "Publications illimitées", "Publicaciones ilimitadas", "Post illimitati", "Неограниченно публикаций", "帖子不限量", "投稿数無制限"],
+  ["Legendas e edição com IA", "AI captions and editing", "Légendes et édition par IA", "Descripciones y edición con IA", "Didascalie e modifica con l'IA", "Подписи и редактирование с ИИ", "AI 文案与编辑", "AIによるキャプションと編集"],
+  ["Instagram, Facebook e TikTok", "Instagram, Facebook and TikTok", "Instagram, Facebook et TikTok", "Instagram, Facebook y TikTok", "Instagram, Facebook e TikTok", "Instagram, Facebook и TikTok", "Instagram、Facebook 和 TikTok", "Instagram・Facebook・TikTok"],
+  ["Vários templates", "Multiple templates", "Plusieurs modèles", "Varias plantillas", "Più modelli", "Несколько шаблонов", "多个模板", "複数のテンプレート"],
+  ["Legendas em 8 idiomas", "Captions in 8 languages", "Légendes en 8 langues", "Descripciones en 8 idiomas", "Didascalie in 8 lingue", "Подписи на 8 языках", "8 种语言的文案", "8言語のキャプション"],
+  ["Vários negócios na mesma conta", "Several businesses in one account", "Plusieurs entreprises dans un seul compte", "Varios negocios en la misma cuenta", "Più attività nello stesso account", "Несколько бизнесов в одном аккаунте", "同一账号管理多个业务", "1つのアカウントで複数のビジネス"],
+  ["Apoio prioritário", "Priority support", "Assistance prioritaire", "Soporte prioritario", "Supporto prioritario", "Приоритетная поддержка", "优先支持", "優先サポート"],
+  ["Plano atual:", "Current plan:", "Offre actuelle :", "Plan actual:", "Piano attuale:", "Текущий тариф:", "当前套餐:", "現在のプラン:"],
   ["Painel", "Dashboard", "Tableau de bord", "Panel", "Pannello", "Панель", "面板", "ダッシュボード"],
   ["Publicar", "Publish", "Publier", "Publicar", "Pubblica", "Публикация", "发布", "投稿"],
   ["Agenda", "Schedule", "Agenda", "Agenda", "Agenda", "Расписание", "日程", "スケジュール"],

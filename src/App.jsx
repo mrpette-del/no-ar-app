@@ -5,7 +5,7 @@ import {
   Check, Loader2, Image as ImageIcon, Video as VideoIcon, Play,
   Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Sparkles, Clock, RefreshCw,
   Instagram, SlidersHorizontal, RotateCw, Crop, Facebook, Youtube, Link2, X as XIcon,
-  LayoutDashboard, Plus, LogOut, Wand2, LayoutTemplate
+  LayoutDashboard, CreditCard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
@@ -151,6 +151,7 @@ const NAV = [
   { id: "manual", label: "Manual", Icon: Wand2 },
   { id: "redes", label: "Redes", Icon: Link2 },
   { id: "definicoes", label: "Templates", Icon: LayoutTemplate },
+  { id: "planos", label: "Planos", Icon: CreditCard },
 ];
 
 export default function App() {
