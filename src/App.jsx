@@ -148,7 +148,7 @@ const NAV = [
   { id: "painel", label: "Painel", Icon: LayoutDashboard },
   { id: "publicar", label: "Publicar", Icon: Upload },
   { id: "agenda", label: "Agenda", Icon: CalendarClock },
-  { id: "manual", label: "Manual", Icon: Wand2 },
+  { id: "manual", label: "Manual", Icon: SlidersHorizontal },
   { id: "redes", label: "Redes", Icon: Link2 },
   { id: "definicoes", label: "Templates", Icon: LayoutTemplate },
   { id: "planos", label: "Planos", Icon: CreditCard },
@@ -223,62 +223,6 @@ export default function App() {
     setSchedule(nextBestSlot(id));
     setEdit((e) => ({ ...e, aspect: PLATFORM_ASPECT[id] || e.aspect }));
   };
-
-  const generateCaptions = useCallback(async () => {
-    setLoadingCaptions(true);
-    setCaptionError(null);
-    try {
-      const toneInfo = TONES.find((t) => t.id === tone);
-      const platformInfo = PLATFORMS.find((p) => p.id === platform);
-      const sysPrompt = `Escreves legendas para redes sociais em português de Portugal.
-Plataforma: ${platformInfo.label}. Tom de voz: ${toneInfo.label} — nunca genérico ou corporativo por defeito, adapta-te sempre ao tom pedido.
-Contexto do negócio/conteúdo dado pelo utilizador: "${category || "não especificado — usa uma legenda genérica mas cativante"}".
-Estrutura de cada legenda: 1-3 frases relevantes ao conteúdo, seguido de uma linha em branco e 5-8 hashtags relevantes.
-Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem texto antes ou depois. Exemplo: ["legenda 1", "legenda 2", "legenda 3"]`;
-
-      const userContent = [];
-      if (mediaType === "image" && mediaFile) {
-        const base64 = await fileToBase64(mediaFile);
-        userContent.push({
-          type: "image",
-          source: { type: "base64", media_type: mediaFile.type, data: base64 },
-        });
-      }
-      userContent.push({
-        type: "text",
-        text: mediaType === "video"
-          ? "O conteúdo é um vídeo. Gera 3 legendas variadas para este conteúdo com base no contexto dado."
-          : mediaFile
-          ? "Analisa a imagem anexada e gera 3 legendas variadas para este conteúdo."
-          : "Esta é apenas uma imagem de demonstração para testar a app — ignora o seu conteúdo visual e gera 3 legendas variadas com base apenas no contexto de negócio dado.",
-      });
-
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-6",
-          max_tokens: 1000,
-          system: sysPrompt,
-          messages: [{ role: "user", content: userContent }],
-        }),
-      });
-      const data = await response.json();
-      const text = (data.content || [])
-        .map((b) => (b.type === "text" ? b.text : ""))
-        .join("")
-        .trim()
-        .replace(/^```json\s*|^```\s*|```$/g, "");
-      const parsed = JSON.parse(text);
-      setCaptions(parsed);
-      setCaptionIdx(0);
-      setCustomCaption(parsed[0] || "");
-    } catch (err) {
-      setCaptionError("Não foi possível gerar legendas agora. Tenta novamente.");
-    } finally {
-      setLoadingCaptions(false);
-    }
-  }, [mediaFile, mediaType, category, tone, platform]);
 
   const canNext = useMemo(() => {
     if (step === 1) return !!mediaURL;
@@ -431,14 +375,7 @@ Devolve APENAS um array JSON de 3 strings (as 3 legendas), sem markdown, sem tex
             <StepEdit mediaURL={mediaURL} mediaType={mediaType} edit={edit} setEdit={setEdit} platform={platform} />
           )}
           {step === 3 && (
-            <StepCaption
-              loading={loadingCaptions} error={captionError} captions={captions}
-              captionIdx={captionIdx} setCaptionIdx={setCaptionIdx}
-              customCaption={customCaption} setCustomCaption={setCustomCaption}
-              onGenerate={generateCaptions} hasMedia={!!mediaURL}
-              category={category} setCategory={setCategory}
-              tone={tone} setTone={setTone}
-            />
+            <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} />
           )}
           {step === 4 && <StepMusic mood={mood} setMood={setMood} track={track} setTrack={setTrack} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
@@ -751,81 +688,16 @@ function SliderRow({ label, value, min, max, onChange }) {
 }
 
 /* ---------------- STEP 3: CAPTION ---------------- */
-function StepCaption({ loading, error, captions, captionIdx, setCaptionIdx, customCaption, setCustomCaption, onGenerate, hasMedia, category, setCategory, tone, setTone }) {
+function StepCaption({ customCaption, setCustomCaption }) {
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Legenda</h2>
-      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 18 }}>Dá contexto, escolhe o tom, e gera — ou escreve a tua.</p>
-
-      <div style={{ marginBottom: 16 }}>
-        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Sobre o teu negócio / conteúdo</span>
-        <input
-          type="text" value={category} onChange={(e) => setCategory(e.target.value)}
-          placeholder="ex: café de especialidade em Lisboa, estúdio de yoga, loja de roupa vintage…"
-          style={{
-            width: "100%", marginTop: 8, background: "#17111D", border: "1px solid rgba(255,255,255,0.14)",
-            borderRadius: 8, padding: "12px 14px", color: "#FFF8F5", fontSize: 14,
-            fontFamily: "'IBM Plex Sans', sans-serif",
-          }}
-        />
-      </div>
-
-      <div style={{ marginBottom: 18 }}>
-        <span className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Tom de voz</span>
-        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-          {TONES.map((t) => (
-            <button
-              key={t.id} onClick={() => setTone(t.id)}
-              style={{
-                padding: "8px 16px", borderRadius: 20, fontSize: 13,
-                border: tone === t.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: tone === t.id ? "rgba(255,59,92,0.1)" : "#17111D",
-                color: tone === t.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <button
-        onClick={onGenerate} disabled={loading || !hasMedia} className="osw"
-        style={{
-          display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 8,
-          background: "#241827", border: "1px solid rgba(255,59,92,0.4)", color: "#FF3B5C",
-          cursor: loading ? "default" : "pointer", fontSize: 13, textTransform: "uppercase", marginBottom: 18,
-        }}
-      >
-        {loading ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Sparkles size={15} />}
-        {loading ? "A gerar…" : captions.length ? "Gerar novamente" : "Gerar 3 legendas com IA"}
-      </button>
-
-      {error && <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 14 }}>{error}</div>}
-
-      {captions.length > 0 && (
-        <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-          {captions.map((c, i) => (
-            <button
-              key={i} onClick={() => { setCaptionIdx(i); setCustomCaption(c); }}
-              style={{
-                padding: "8px 14px", borderRadius: 20, fontSize: 12,
-                border: captionIdx === i ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-                background: captionIdx === i ? "rgba(255,59,92,0.1)" : "transparent",
-                color: captionIdx === i ? "#FF3B5C" : "#A99CAD", cursor: "pointer",
-              }}
-            >
-              Versão {i + 1}
-            </button>
-          ))}
-        </div>
-      )}
-
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 18 }}>Escreve a legenda e as hashtags do teu post.</p>
       <textarea
         value={customCaption} onChange={(e) => setCustomCaption(e.target.value)}
-        placeholder="A tua legenda aparece aqui — gerada ou escrita à mão." rows={8}
+        placeholder="Escreve aqui a tua legenda." rows={10}
         style={{
-          width: "100%", background: "#17111D", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10,
+          width: "100%", boxSizing: "border-box", background: "#17111D", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10,
           padding: 14, color: "#FFF8F5", fontSize: 14, lineHeight: 1.5,
           fontFamily: "'IBM Plex Sans', sans-serif", resize: "vertical",
         }}
@@ -895,26 +767,6 @@ function StepSchedule({ schedule, setSchedule, platform }) {
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Agendar</h2>
       <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 20 }}>Escolhe quando isto vai para o ar.</p>
-
-      <div style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, marginBottom: 18 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <CalendarClock size={16} color="#FFB21A" />
-          <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#FFB21A" }}>Sugestão automática · {platformLabel}</span>
-        </div>
-        <p style={{ fontSize: 13, color: "#B7BCC5", lineHeight: 1.6 }}>
-          No {platformLabel}, o alcance costuma ser maior em <b style={{ color: "#FFF8F5" }}>{rule.note}</b>. Marcámos o próximo horário ideal.
-        </p>
-        <button
-          onClick={() => setSchedule(nextBestSlot(platform))}
-          style={{
-            marginTop: 12, display: "flex", alignItems: "center", gap: 6, background: "transparent",
-            border: "1px solid rgba(255,255,255,0.14)", color: "#FFF8F5", borderRadius: 8,
-            padding: "8px 14px", fontSize: 12, cursor: "pointer",
-          }}
-        >
-          <RefreshCw size={13} /> Recalcular
-        </button>
-      </div>
 
       <label className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD" }}>Data e hora de publicação</label>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
