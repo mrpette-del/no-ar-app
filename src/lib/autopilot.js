@@ -190,7 +190,7 @@ export function finalUrl(asset, edicao) {
 // recortado e ajustado a 9:16 para terem todos o mesmo tamanho.
 function montageUrl({ cloudName, segments }, edicao) {
   const out = OUTPUT.video;
-  const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
+  const crop = `ar_${out.aspect},c_fill,w_${out.width}`;
   const num = (n) => Number(n).toFixed(1);
   const [first, ...rest] = segments;
   const chain = [`so_${num(first.start)},du_${num(first.dur)}`, crop];
@@ -223,7 +223,9 @@ export async function waitForAsset(url, resourceType, { timeoutMs = 180000, inte
       const response = await fetch(url, { method: resourceType === "video" ? "HEAD" : "GET", cache: "no-store" });
       if (response.ok) return true;
       if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
-        throw new Error(`O ficheiro editado não pôde ser gerado (${response.status}).`);
+        let reason = "";
+        try { reason = response.headers.get("x-cld-error") || ""; } catch { /* sem acesso ao cabeçalho */ }
+        throw new Error(`O ficheiro editado não pôde ser gerado (${response.status}).${reason ? ` ${reason}` : ""}`);
       }
     } catch (err) {
       if (String(err.message).startsWith("O ficheiro editado")) throw err;
