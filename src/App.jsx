@@ -843,7 +843,7 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
     <div>
       <div style={{ position: "sticky", top: 24 }}>
         <div className="osw" style={{ fontSize: 12, textTransform: "uppercase", color: "#A99CAD", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-          <Instagram size={13} /> Pré-visualização · {platformLabel}
+          Pré-visualização
         </div>
         <div style={{ background: "#15171A", border: "6px solid #241827", borderRadius: 32, width: "100%", maxWidth: 300, margin: "0 auto", overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 12px 8px" }}>
