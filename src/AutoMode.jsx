@@ -714,10 +714,20 @@ function MusicPicker({ item, onApply }) {
       </div>
 
       {open && (
-        <div style={{ marginTop: 10, background: C.raised, border: `1px solid ${C.line}`, borderRadius: 12, padding: 12 }}>
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+          style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        >
+        <div style={{ background: C.raised, border: `1px solid ${C.line}`, borderRadius: "16px 16px 0 0", padding: 14, width: "100%", maxWidth: 560, maxHeight: "85vh", overflowY: "auto", boxSizing: "border-box" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+            <strong style={{ fontSize: 16 }}>Escolher música</strong>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" style={{ background: "none", border: "none", color: C.text, cursor: "pointer", padding: 6 }}>
+              <XIcon size={20} />
+            </button>
+          </div>
           <input
             type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar música" style={inputStyle}
+            placeholder="Pesquisar música" style={{ ...inputStyle, boxSizing: "border-box" }}
           />
           <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0" }}>
             <button type="button" onClick={() => setStyle("")} style={chip(!style)}>Todas</button>
@@ -757,6 +767,7 @@ function MusicPicker({ item, onApply }) {
               </div>
             ))}
           </div>
+        </div>
         </div>
       )}
     </div>
