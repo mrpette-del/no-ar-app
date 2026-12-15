@@ -5,7 +5,7 @@ import {
   AlertTriangle, Image as ImageIcon, Video as VideoIcon, Trash2, Instagram, Link2, Music,
 } from "lucide-react";
 import ConnectAccounts from "./ConnectAccounts.jsx";
-import { MUSIC_STYLES } from "./lib/music.js";
+import { MUSIC_STYLES, assetSeconds } from "./lib/music.js";
 import {
   PROFILE_PRESETS, loadItems, saveItems, makeId, formatSlot, callApi,
   uploadToCloudinary, finalUrl, analysisUrl, waitForAsset,
@@ -667,19 +667,35 @@ function MusicPicker({ item, onApply }) {
   const [keepOriginal, setKeepOriginal] = useState(item.music?.keepOriginal ?? false);
   const [state, setState] = useState({ loading: false, configured: null, tracks: [], error: "" });
   const [playing, setPlaying] = useState("");
+  const [mode, setMode] = useState("library"); // library | ai
+  const [prompt, setPrompt] = useState("");
+  const [gen, setGen] = useState({ loading: false, configured: null, tracks: [], error: "" });
   const audioRef = useRef(null);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || mode !== "library") return undefined;
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: "" }));
     callApi("/api/music", { style, q: search })
       .then((d) => alive && setState({ loading: false, configured: d.configured, tracks: d.tracks || [], error: "" }))
       .catch((e) => alive && setState({ loading: false, configured: null, tracks: [], error: e.message }));
     return () => { alive = false; };
-  }, [open, style, search]);
+  }, [open, style, search, mode]);
 
   useEffect(() => () => audioRef.current?.pause(), []);
+
+  // Música criada por IA no estilo escolhido, com a duração do vídeo.
+  const generate = async () => {
+    setGen((g) => ({ ...g, loading: true, error: "" }));
+    try {
+      const d = await callApi("/api/music", {
+        action: "generate", style, prompt, seconds: Math.ceil(assetSeconds(item.asset)),
+      });
+      setGen({ loading: false, configured: d.configured, tracks: d.tracks || [], error: "" });
+    } catch (e) {
+      setGen({ loading: false, configured: null, tracks: [], error: e.message });
+    }
+  };
 
   const preview = (t) => {
     audioRef.current?.pause();
@@ -695,6 +711,7 @@ function MusicPicker({ item, onApply }) {
     onApply({ publicId: t.publicId, title: t.title, volume, keepOriginal });
     setOpen(false);
   };
+  const cur = mode === "ai" ? gen : state;
   const chip = (active) => ({
     padding: "6px 12px", borderRadius: 999, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap",
     border: `1px solid ${active ? C.red : C.line}`, background: active ? "rgba(255,59,92,0.15)" : C.raised, color: C.text,
@@ -725,10 +742,24 @@ function MusicPicker({ item, onApply }) {
               <XIcon size={20} />
             </button>
           </div>
-          <input
-            type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar música" style={{ ...inputStyle, boxSizing: "border-box" }}
-          />
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <button type="button" onClick={() => setMode("library")} style={{ ...chip(mode === "library"), flex: 1 }}>Biblioteca</button>
+            <button type="button" onClick={() => setMode("ai")} style={{ ...chip(mode === "ai"), flex: 1 }}>
+              <Sparkles size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />Criar com IA
+            </button>
+          </div>
+          {mode === "library" ? (
+            <input
+              type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Pesquisar música" style={{ ...inputStyle, boxSizing: "border-box" }}
+            />
+          ) : (
+            <input
+              type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Descreve a música (opcional): ex. batida suave, oficina, motas"
+              style={{ ...inputStyle, boxSizing: "border-box" }}
+            />
+          )}
           <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0" }}>
             <button type="button" onClick={() => setStyle("")} style={chip(!style)}>Todas</button>
             {MUSIC_STYLES.map((s) => (
@@ -747,16 +778,26 @@ function MusicPicker({ item, onApply }) {
             </label>
           </div>
 
-          {state.loading && <div style={{ color: C.steel, fontSize: 13 }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> A carregar…</div>}
-          {state.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{state.error}</div>}
-          {!state.loading && state.configured === false && (
-            <div style={{ color: C.steel, fontSize: 13 }}>A biblioteca de músicas fica disponível em breve.</div>
+          {mode === "ai" && (
+            <button
+              type="button" onClick={generate} disabled={gen.loading} className="osw"
+              style={{ ...chip(false), borderColor: C.red, width: "100%", marginBottom: 10, padding: "10px 12px" }}
+            >
+              {gen.loading ? "A criar música…" : gen.tracks.length ? "Criar outra" : `Criar música${style ? ` ${style.toLowerCase()}` : ""}`}
+            </button>
           )}
-          {!state.loading && state.configured && state.tracks.length === 0 && (
+          {cur.loading && <div style={{ color: C.steel, fontSize: 13 }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> A carregar…</div>}
+          {cur.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{cur.error}</div>}
+          {!cur.loading && cur.configured === false && (
+            <div style={{ color: C.steel, fontSize: 13 }}>
+              {mode === "ai" ? "A criação de música com IA fica disponível em breve." : "A biblioteca de músicas fica disponível em breve."}
+            </div>
+          )}
+          {mode === "library" && !cur.loading && cur.configured && cur.tracks.length === 0 && (
             <div style={{ color: C.steel, fontSize: 13 }}>Não há músicas para esta pesquisa.</div>
           )}
           <div style={{ display: "grid", gap: 8 }}>
-            {state.tracks.map((t) => (
+            {cur.tracks.map((t) => (
               <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, background: C.panel, borderRadius: 10, padding: "8px 10px" }}>
                 <button type="button" onClick={() => preview(t)} style={chip(playing === t.id)}>{playing === t.id ? "Parar" : "Ouvir"}</button>
                 <div style={{ flex: 1, minWidth: 0 }}>

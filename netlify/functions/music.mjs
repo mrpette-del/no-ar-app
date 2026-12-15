@@ -1,6 +1,6 @@
 import { requireUser, readJson, json, fail } from "../lib/shared.mjs";
 
-// Biblioteca de músicas. Fica ligada à Mubert (música livre de direitos, para apps);
+// Biblioteca de músicas e música criada por IA (action: "generate"). Fica ligada à Mubert (música livre de direitos, para apps);
 // enquanto não houver chave configurada, a app mostra o aviso "em breve".
 export default async (req) => {
   if (req.method !== "POST") return fail("Método não permitido.", 405);
