@@ -705,7 +705,7 @@ function MusicPicker({ item, onApply }) {
     try {
       const up = await uploadToCloudinary(file, (p) => setMine((m) => ({ ...m, progress: p })));
       setMine({ busy: false, progress: 0, error: "" });
-      onApply({ publicId: up.publicId, title: file.name.replace(/\.[^.]+$/, ""), volume, keepOriginal });
+      onApply({ publicId: up.publicId, title: file.name.replace(/\.[^.]+$/, "").slice(0, 40), volume, keepOriginal });
       setOpen(false);
     } catch (e) {
       setMine({ busy: false, progress: 0, error: e.message });
@@ -746,10 +746,10 @@ function MusicPicker({ item, onApply }) {
   });
 
   return (
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: 14, minWidth: 0, maxWidth: "100%" }}>
       <label style={labelStyle}>Música</label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
-        <button type="button" onClick={() => setOpen((o) => !o)} style={chip(open)}>
+        <button type="button" onClick={() => setOpen((o) => !o)} style={{ ...chip(open), maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>
           <Music size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />
           {item.music?.title || "Escolher música"}
         </button>
@@ -875,7 +875,7 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
   if (item.status === "error") statusText = "Erro";
 
   return (
-    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: "flex", gap: 14, flexWrap: "wrap" }}>
+    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: "flex", gap: 14, flexWrap: "wrap", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden" }}>
       <div style={{ width: 150, minWidth: 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#09070B", borderRadius: 10, overflow: "hidden", position: "relative" }}>
         {media && (isVideo && item.finalUrl
           ? <video src={media} controls muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -889,7 +889,7 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
         )}
       </div>
 
-      <div style={{ flex: 1, minWidth: 220 }}>
+      <div style={{ flex: 1, minWidth: 220, maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {isVideo ? <VideoIcon size={14} color={C.steel} /> : <ImageIcon size={14} color={C.steel} />}
           <span style={{ fontSize: 12, color: C.steel }}>{item.kind}{item.nicho ? ` · ${item.nicho}` : ""}</span>
