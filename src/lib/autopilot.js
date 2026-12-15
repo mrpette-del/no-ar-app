@@ -11,7 +11,7 @@ export const EMPTY_PROFILE = {
   tom: "direto e próximo",
   nichos: [],
   cta: "",
-  regras: "Não indicar preços nem prazos. Não nomear clientes.",
+  pontosChave: "",
   hashtagsBase: "",
   maxFrases: 4,
 };
@@ -27,7 +27,7 @@ export const PROFILE_PRESETS = [
       tom: "direto e próximo, com um toque nostálgico",
       nichos: ["Motas", "Clássicos"],
       cta: "Pede orçamento por mensagem.",
-      regras: "Não indicar preços nem prazos. Não nomear clientes. Não inventar marca, modelo ou ano.",
+      pontosChave: "Destacar o acabamento e a transformação da peça. Mencionar o tipo de trabalho feito (termolacagem, decapagem, polimento).",
       hashtagsBase: "#restauro #motasclassicas #portugal",
       maxFrases: 4,
     },

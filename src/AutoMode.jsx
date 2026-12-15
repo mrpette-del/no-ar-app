@@ -1096,8 +1096,12 @@ function SettingsPanel({ account, onSaved, onClose }) {
       <input type="text" value={draft.nichosText} onChange={(e) => set({ nichosText: e.target.value })} style={inputStyle} placeholder="Motas, Clássicos, Competição" />
       <label style={labelStyle}>Chamada para ação no fim da legenda</label>
       <input type="text" value={draft.cta || ""} onChange={(e) => set({ cta: e.target.value })} style={inputStyle} placeholder="Orçamento pelo WhatsApp." />
-      <label style={labelStyle}>Regras (o que a IA nunca deve fazer)</label>
-      <textarea rows={2} value={draft.regras || ""} onChange={(e) => set({ regras: e.target.value })} style={{ ...inputStyle, resize: "vertical" }} />
+      <label style={labelStyle}>Pontos-chave (o que a IA deve fazer em cada legenda)</label>
+      <textarea
+        rows={3} value={draft.pontosChave || ""} onChange={(e) => set({ pontosChave: e.target.value })}
+        placeholder="ex.: destacar o antes e depois; mencionar o acabamento; convidar a pedir orçamento"
+        style={{ ...inputStyle, resize: "vertical" }}
+      />
       <label style={labelStyle}>Hashtags base</label>
       <input type="text" value={draft.hashtagsBase || ""} onChange={(e) => set({ hashtagsBase: e.target.value })} style={inputStyle} />
 

@@ -20,7 +20,7 @@ function buildSystemPrompt(profile, mediaType) {
       : 'O negócio não definiu nichos: devolve "" em "nicho".',
     `Máximo ${clamp(profile.maxFrases, 1, 8, 4)} frases na legenda.`,
     profile.cta ? `Termina a legenda com esta chamada para ação: ${profile.cta}` : "",
-    profile.regras ? `Regras do negócio: ${profile.regras}` : "",
+    profile.pontosChave ? `Pontos-chave que a legenda deve cumprir sempre que fizerem sentido para o conteúdo: ${profile.pontosChave}` : "",
     "Regras fixas: nunca indiques preços nem prazos; nunca nomeies clientes; não inventes detalhes que não se vejam na imagem nem estejam descritos acima (marca, modelo, ano, material).",
     mediaType === "video"
       ? "A imagem recebida é um fotograma de um vídeo: escreve a legenda para o vídeo."
@@ -83,7 +83,7 @@ export default async (req) => {
     tom: cleanText(b.tom, 120),
     nichos: (Array.isArray(b.nichos) ? b.nichos : []).map((n) => cleanText(n, 60)).slice(0, 12),
     cta: cleanText(b.cta, 200),
-    regras: cleanText(b.regras, 600),
+    pontosChave: cleanText(b.pontosChave, 600),
     hashtagsBase: cleanText(b.hashtagsBase, 300),
     maxFrases: b.maxFrases,
   };

@@ -12,7 +12,7 @@ function cleanBusiness(b = {}) {
     tom: cleanText(b.tom, 120),
     nichos: (Array.isArray(b.nichos) ? b.nichos : []).map((n) => cleanText(n, 60)).filter(Boolean).slice(0, 12),
     cta: cleanText(b.cta, 200),
-    regras: cleanText(b.regras, 600),
+    pontosChave: cleanText(b.pontosChave, 600),
     hashtagsBase: cleanText(b.hashtagsBase, 300),
     maxFrases: clamp(b.maxFrases, 1, 8, 4),
   };
