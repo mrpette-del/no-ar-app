@@ -670,6 +670,8 @@ function MusicPicker({ item, onApply }) {
   const [mode, setMode] = useState("library"); // library | ai
   const [prompt, setPrompt] = useState("");
   const [gen, setGen] = useState({ loading: false, configured: null, tracks: [], error: "" });
+  const [mine, setMine] = useState({ busy: false, progress: 0, error: "" });
+  const fileRef = useRef(null);
   const audioRef = useRef(null);
 
   useEffect(() => {
@@ -683,6 +685,28 @@ function MusicPicker({ item, onApply }) {
   }, [open, style, search, mode]);
 
   useEffect(() => () => audioRef.current?.pause(), []);
+
+  // Música do próprio utilizador: vai para a pasta dele no Cloudinary e entra no vídeo.
+  const uploadMine = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("audio/") && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(file.name)) {
+      setMine({ busy: false, progress: 0, error: "Escolhe um ficheiro de áudio (mp3, m4a, wav…)." });
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setMine({ busy: false, progress: 0, error: "O ficheiro é grande demais (máximo 25 MB)." });
+      return;
+    }
+    setMine({ busy: true, progress: 0, error: "" });
+    try {
+      const up = await uploadToCloudinary(file, (p) => setMine((m) => ({ ...m, progress: p })));
+      setMine({ busy: false, progress: 0, error: "" });
+      onApply({ publicId: up.publicId, title: file.name.replace(/\.[^.]+$/, ""), volume, keepOriginal });
+      setOpen(false);
+    } catch (e) {
+      setMine({ busy: false, progress: 0, error: e.message });
+    }
+  };
 
   // Música criada por IA no estilo escolhido, com a duração do vídeo.
   const generate = async () => {
@@ -711,7 +735,7 @@ function MusicPicker({ item, onApply }) {
     onApply({ publicId: t.publicId, title: t.title, volume, keepOriginal });
     setOpen(false);
   };
-  const cur = mode === "ai" ? gen : state;
+  const cur = mode === "ai" ? gen : mode === "mine" ? { loading: false, configured: true, tracks: [], error: "" } : state;
   const chip = (active) => ({
     padding: "6px 12px", borderRadius: 999, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap",
     border: `1px solid ${active ? C.red : C.line}`, background: active ? "rgba(255,59,92,0.15)" : C.raised, color: C.text,
@@ -747,8 +771,26 @@ function MusicPicker({ item, onApply }) {
             <button type="button" onClick={() => setMode("ai")} style={{ ...chip(mode === "ai"), flex: 1 }}>
               <Sparkles size={13} style={{ verticalAlign: "-2px", marginRight: 6 }} />Criar com IA
             </button>
+            <button type="button" onClick={() => setMode("mine")} style={{ ...chip(mode === "mine"), flex: 1 }}>A minha</button>
           </div>
-          {mode === "library" ? (
+          {mode === "mine" ? (
+            <div>
+              <input
+                ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" hidden
+                onChange={(e) => { uploadMine(e.target.files?.[0]); e.target.value = ""; }}
+              />
+              <button
+                type="button" onClick={() => fileRef.current?.click()} disabled={mine.busy} className="osw"
+                style={{ ...chip(false), borderColor: C.red, width: "100%", padding: "12px" }}
+              >
+                {mine.busy ? `A enviar… ${Math.round(mine.progress * 100)}%` : "Carregar a minha música"}
+              </button>
+              <div style={{ color: C.steel, fontSize: 12, marginTop: 8 }}>
+                Mp3, m4a ou wav, até 25 MB. Usa só música de que tenhas os direitos: as redes podem silenciar ou bloquear vídeos com música protegida.
+              </div>
+              {mine.error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 8 }}>{mine.error}</div>}
+            </div>
+          ) : mode === "library" ? (
             <input
               type="text" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder="Pesquisar música" style={{ ...inputStyle, boxSizing: "border-box" }}
@@ -760,7 +802,7 @@ function MusicPicker({ item, onApply }) {
               style={{ ...inputStyle, boxSizing: "border-box" }}
             />
           )}
-          <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0" }}>
+          <div style={{ display: mode === "mine" ? "none" : "flex", gap: 6, overflowX: "auto", padding: "10px 0" }}>
             <button type="button" onClick={() => setStyle("")} style={chip(!style)}>Todas</button>
             {MUSIC_STYLES.map((s) => (
               <button key={s} type="button" onClick={() => setStyle(s)} style={chip(style === s)}>{s}</button>
@@ -786,9 +828,9 @@ function MusicPicker({ item, onApply }) {
               {gen.loading ? "A criar música…" : gen.tracks.length ? "Criar outra" : `Criar música${style ? ` ${style.toLowerCase()}` : ""}`}
             </button>
           )}
-          {cur.loading && <div style={{ color: C.steel, fontSize: 13 }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> A carregar…</div>}
-          {cur.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{cur.error}</div>}
-          {!cur.loading && cur.configured === false && (
+          {mode !== "mine" && cur.loading && <div style={{ color: C.steel, fontSize: 13 }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> A carregar…</div>}
+          {mode !== "mine" && cur.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{cur.error}</div>}
+          {mode !== "mine" && !cur.loading && cur.configured === false && (
             <div style={{ color: C.steel, fontSize: 13 }}>
               {mode === "ai" ? "A criação de música com IA fica disponível em breve." : "A biblioteca de músicas fica disponível em breve."}
             </div>
