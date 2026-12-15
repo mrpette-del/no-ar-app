@@ -70,7 +70,9 @@ export default async (req) => {
   const stored = await loadProfile(user.id);
   const plan = planInfo(stored);
   if (plan.id === "expired") return fail("A tua subscrição expirou. Renova para continuar.", 402);
-  const b = stored?.business || {};
+  // Cada post pode usar um template diferente do ativo.
+  const tpl = (stored?.business?.templates || []).find((t) => t.id === body.templateId);
+  const b = tpl ? { ...(stored?.business || {}), ...tpl } : (stored?.business || {});
   if (!b.nome) return fail("Preenche o perfil do negócio nas Definições antes de gerar legendas.", 400);
 
   const mediaType = body.mediaType === "video" ? "video" : "image";

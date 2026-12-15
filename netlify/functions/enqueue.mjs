@@ -68,7 +68,11 @@ export default async (req) => {
   }
   let publishAt;
   try {
-    publishAt = Number.isFinite(chosen) ? chosen : nextSlot(after, profile.publish_days, profile.publish_hour, profile.timezone, Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0);
+    const tpl = (profile.business?.templates || []).find((t) => t.id === body.templateId);
+    const days = tpl?.publishDays || profile.publish_days;
+    const hour = Number.isInteger(tpl?.publishHour) ? tpl.publishHour : profile.publish_hour;
+    const minute = Number.isInteger(tpl?.publishMinute) ? tpl.publishMinute : (Number.isInteger(profile.business?.publishMinute) ? profile.business.publishMinute : 0);
+    publishAt = Number.isFinite(chosen) ? chosen : nextSlot(after, days, hour, profile.timezone, minute);
   } catch (err) {
     return fail(err.message);
   }

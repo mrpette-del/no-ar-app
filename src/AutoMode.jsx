@@ -147,12 +147,13 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   /* ---------- pipeline de um ficheiro ---------- */
 
   // Passo 2 e 3: a IA vê a imagem, sugere a edição e a legenda; depois geramos o ficheiro final.
-  const analyzeAndEdit = useCallback(async (id, asset) => {
+  const analyzeAndEdit = useCallback(async (id, asset, templateId) => {
     patch(id, { status: "analyzing", error: "" });
     const preview = analysisUrl(asset);
     await waitForAsset(preview, "image", { timeoutMs: 60000, intervalMs: 2000 });
     const result = await callApi("/api/analyze", {
       imageUrl: preview, mediaType: asset.resourceType === "video" ? "video" : "image",
+      ...(templateId ? { templateId } : {}),
     });
 
     patch(id, { status: "editing" });
@@ -178,19 +179,6 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     return fields;
   }, [patch, refresh]);
 
-  // Muda o template ativo; as próximas publicações usam as definições dele.
-  const changeTemplate = useCallback(async (id) => {
-    const b = accountRef.current?.profile.business;
-    if (!b?.templates) return;
-    try {
-      const snapshot = await callApi("/api/profile", { templates: b.templates, activeTemplate: id }, "PUT");
-      setAccount(snapshot);
-      setNotice("Template alterado.");
-    } catch (err) {
-      setNotice(err.message);
-    }
-  }, []);
-
   // Junta (ou retira) a banda sonora: gera outra vez o endereço do vídeo final com a música.
   const applyMusic = useCallback(async (item, music) => {
     patch(item.id, { status: "editing", error: "" });
@@ -211,6 +199,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     try {
       await callApi("/api/enqueue", {
         nicho: item.nicho, tipo: item.kind, url: item.finalUrl,
+        ...(item.templateId ? { templateId: item.templateId } : {}),
         legenda: item.legenda, hashtags: item.hashtags,
         ...(item.scheduleAt ? { publishAt: new Date(item.scheduleAt).toISOString() } : {}),
       });
@@ -330,9 +319,9 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     else if (item.file) enqueueTask(() => runFile(item));
   };
 
-  const newCaption = (item) => {
+  const newCaption = (item, templateId) => {
     if (!item.asset) return;
-    enqueueTask(() => analyzeAndEdit(item.id, item.asset).catch((e) => patch(item.id, { status: "ready", error: e.message })));
+    enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId).catch((e) => patch(item.id, { status: "ready", error: e.message })));
   };
 
   const cancelPost = async (post) => {
@@ -385,19 +374,6 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
       {view === "publicar" && (
         <>
           {title("Nova publicação", "Carrega fotografias e vídeos. A IA edita, escreve a legenda e a app publica nas tuas redes.")}
-          {account?.profile?.business?.templates?.length > 0 && (
-            <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12, textTransform: "uppercase", color: C.steel }}>Template</span>
-              <select
-                value={account.profile.business.activeTemplate || account.profile.business.templates[0].id}
-                onChange={(e) => changeTemplate(e.target.value)}
-                aria-label="Template" style={{ ...inputStyle, width: "auto", minWidth: 160 }}
-              >
-                {account.profile.business.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <button type="button" style={{ ...ghostBtn }} onClick={() => onNavigate("definicoes")}>Gerir templates</button>
-            </div>
-          )}
           <div
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
@@ -457,8 +433,10 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
                     key={item.id} item={item}
                     onChange={(fields) => patch(item.id, fields)}
                     onApprove={() => approve(item)} onRemove={() => remove(item.id)}
-                    onRetry={() => retry(item)} onNewCaption={() => newCaption(item)}
+                    onRetry={() => retry(item)} onNewCaption={(tid) => newCaption(item, typeof tid === "string" ? tid : undefined)}
                     onApplyMusic={(music) => applyMusic(item, music)}
+                    templates={account?.profile?.business?.templates || []}
+                    activeTemplate={account?.profile?.business?.activeTemplate}
                   />
                 ))}
               </div>
@@ -885,7 +863,7 @@ function MusicPicker({ item, onApply }) {
 
 /* ---------- cartão de cada post em preparação ---------- */
 
-function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, onApplyMusic }) {
+function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, onApplyMusic, templates = [], activeTemplate }) {
   const busy = BUSY.includes(item.status);
   const isVideo = item.kind === "Vídeo";
   const media = item.finalUrl || item.localUrl;
@@ -929,6 +907,20 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
 
         {(item.status === "ready" || item.status === "sending") && (
           <>
+            {templates.length > 1 && (
+              <>
+                <label style={labelStyle}>Template</label>
+                <select
+                  value={item.templateId || activeTemplate || templates[0].id}
+                  disabled={item.status !== "ready"}
+                  onChange={(e) => { onChange({ templateId: e.target.value }); onNewCaption(e.target.value); }}
+                  aria-label="Template" style={{ ...inputStyle, boxSizing: "border-box" }}
+                >
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <div style={{ color: C.steel, fontSize: 12, marginTop: 4 }}>Ao mudar, a legenda é escrita outra vez com este template.</div>
+              </>
+            )}
             <label style={labelStyle}>Legenda</label>
             <textarea
               value={item.legenda || ""} rows={5} disabled={item.status !== "ready"}
