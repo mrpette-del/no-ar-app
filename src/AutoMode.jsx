@@ -178,6 +178,19 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     return fields;
   }, [patch, refresh]);
 
+  // Muda o template ativo; as próximas publicações usam as definições dele.
+  const changeTemplate = useCallback(async (id) => {
+    const b = accountRef.current?.profile.business;
+    if (!b?.templates) return;
+    try {
+      const snapshot = await callApi("/api/profile", { templates: b.templates, activeTemplate: id }, "PUT");
+      setAccount(snapshot);
+      setNotice("Template alterado.");
+    } catch (err) {
+      setNotice(err.message);
+    }
+  }, []);
+
   // Junta (ou retira) a banda sonora: gera outra vez o endereço do vídeo final com a música.
   const applyMusic = useCallback(async (item, music) => {
     patch(item.id, { status: "editing", error: "" });
@@ -372,6 +385,19 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
       {view === "publicar" && (
         <>
           {title("Nova publicação", "Carrega fotografias e vídeos. A IA edita, escreve a legenda e a app publica nas tuas redes.")}
+          {account?.profile?.business?.templates?.length > 0 && (
+            <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12, textTransform: "uppercase", color: C.steel }}>Template</span>
+              <select
+                value={account.profile.business.activeTemplate || account.profile.business.templates[0].id}
+                onChange={(e) => changeTemplate(e.target.value)}
+                aria-label="Template" style={{ ...inputStyle, width: "auto", minWidth: 160 }}
+              >
+                {account.profile.business.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <button type="button" style={{ ...ghostBtn }} onClick={() => onNavigate("definicoes")}>Gerir templates</button>
+            </div>
+          )}
           <div
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
