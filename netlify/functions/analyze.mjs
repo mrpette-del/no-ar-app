@@ -18,8 +18,16 @@ function buildSystemPrompt(profile, mediaType) {
     niches.length
       ? `Nichos do negócio: ${niches.join(", ")}. Escolhe o nicho que melhor descreve o conteúdo (exatamente um destes nomes) ou "" se nenhum servir.`
       : 'O negócio não definiu nichos: devolve "" em "nicho".',
-    `Máximo ${clamp(profile.maxFrases, 1, 8, 4)} frases na legenda.`,
-    profile.cta ? `Termina a legenda com esta chamada para ação: ${profile.cta}` : "",
+    "Estrutura da legenda (emotiva e de marca, nunca genérica). Escreve estas partes por ordem, cada uma numa linha própria e separadas por uma linha em branco (usa \\n\\n no JSON):",
+    "1) Frase de abertura forte, que mostre a transformação do antes para o depois, a terminar com um emoji como 🔥.",
+    `2) Uma a ${Math.max(1, Math.min(2, clamp(profile.maxFrases, 1, 8, 4) - 2))} frase(s) sobre a peça ou o trabalho mostrado e o resultado, com cuidado e paixão.`,
+    "3) Uma frase emocional que começa por \"Porque\" e liga o objeto a uma história, uma paixão ou uma memória.",
+    "4) Uma linha com 3 serviços ou valores do negócio, começada por 🔴 e separados por \" | \".",
+    profile.cta
+      ? `5) Uma linha começada por 📩 com esta chamada para ação (podes adaptar a redação): ${profile.cta}`
+      : "5) Uma linha começada por 📩 a convidar a enviar mensagem para saber o que o negócio pode fazer.",
+    "6) Uma frase final curta e memorável, que feche a ideia da história.",
+    "Trata o cliente por \"o seu / a sua\" (tratamento formal, ou o equivalente natural na língua escolhida). Poucos emojis, só os indicados.",
     profile.pontosChave ? `Pontos-chave que a legenda deve cumprir sempre que fizerem sentido para o conteúdo: ${profile.pontosChave}` : "",
     "Regras fixas: nunca indiques preços nem prazos; nunca nomeies clientes; não inventes detalhes que não se vejam na imagem nem estejam descritos acima (marca, modelo, ano, material).",
     mediaType === "video"
