@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import ConnectAccounts from "./ConnectAccounts.jsx";
 import { MUSIC_STYLES, assetSeconds } from "./lib/music.js";
+import { ESTRUTURAS } from "./lib/captionPresets.js";
 import {
   PROFILE_PRESETS, loadItems, saveItems, makeId, formatSlot, callApi,
   uploadToCloudinary, finalUrl, analysisUrl, waitForAsset,
@@ -1096,6 +1097,20 @@ function SettingsPanel({ account, onSaved, onClose }) {
       <input type="text" value={draft.nichosText} onChange={(e) => set({ nichosText: e.target.value })} style={inputStyle} placeholder="Motas, Clássicos, Competição" />
       <label style={labelStyle}>Chamada para ação no fim da legenda</label>
       <input type="text" value={draft.cta || ""} onChange={(e) => set({ cta: e.target.value })} style={inputStyle} placeholder="Orçamento pelo WhatsApp." />
+      <label style={labelStyle}>Estrutura da legenda</label>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "6px 0" }}>
+        {ESTRUTURAS.map((e) => (
+          <button key={e.id} type="button" style={{ ...ghostBtn, padding: "6px 12px", fontSize: 13 }} onClick={() => set({ estrutura: e.text })}>{e.name}</button>
+        ))}
+      </div>
+      <textarea
+        rows={8} value={draft.estrutura || ""} onChange={(e) => set({ estrutura: e.target.value })}
+        placeholder="Escreve as partes da legenda, uma por linha, por ordem. Se deixares vazio, a IA usa a estrutura emotiva."
+        style={{ ...inputStyle, resize: "vertical" }}
+      />
+      <div style={{ color: C.steel, fontSize: 12, marginTop: 4 }}>
+        Escolhe um modelo e ajusta o texto à tua maneira. Cada template tem a sua estrutura.
+      </div>
       <label style={labelStyle}>Pontos-chave (o que a IA deve fazer em cada legenda)</label>
       <textarea
         rows={3} value={draft.pontosChave || ""} onChange={(e) => set({ pontosChave: e.target.value })}
