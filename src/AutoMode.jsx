@@ -305,7 +305,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
       return setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
     }
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith("video/")).slice(0, 8);
-    if (files.length < 2) return setNotice("Escolhe pelo menos 2 vídeos para a montagem.");
+    if (files.length < 1) return setNotice("Escolhe pelo menos 1 vídeo para a montagem.");
     setNotice("");
     const item = {
       id: makeId(), name: `Montagem (${files.length} vídeos)`, kind: "Vídeo",
@@ -401,7 +401,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           <div style={{ marginTop: 14, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}`, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 220 }}>
               <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Montagem com IA</div>
-              <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Escolhe vários vídeos (2 a 8). A IA escolhe os melhores excertos e junta-os num só Reel.</div>
+              <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Escolhe 1 a 8 vídeos. A IA escolhe os melhores excertos e junta-os num só Reel.</div>
             </div>
             <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
               <option value={15}>15 s</option>

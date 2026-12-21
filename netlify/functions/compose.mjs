@@ -75,7 +75,7 @@ export default async (req) => {
   const target = TARGETS.includes(Number(body.target)) ? Number(body.target) : 30;
   const list = Array.isArray(body.videos) ? body.videos.slice(0, MAX_VIDEOS) : [];
   const videos = list.map((v) => ({ publicId: String(v?.publicId || ""), duration: Number(v?.duration) }));
-  if (videos.length < 2) return fail("Escolhe pelo menos 2 vídeos.");
+  if (videos.length < 1) return fail("Escolhe pelo menos 1 vídeo.");
   for (const v of videos) {
     if (!v.publicId.startsWith(`no-ar/${user.id}/`) || /[^\w\-./]/.test(v.publicId) || !(v.duration > 1)) {
       return fail("Um dos vídeos não é válido ou não está na tua pasta do Cloudinary.");
@@ -104,7 +104,7 @@ export default async (req) => {
 
   const system = [
     `És o editor de vídeo de ${cleanText(b.nome, 120)}${b.descricao ? ` (${cleanText(b.descricao, 300)})` : ""}.`,
-    `Recebes fotogramas de ${videos.length} vídeos do negócio. Cria UM Reel vertical, com cerca de ${target} segundos no total, juntando os melhores excertos.`,
+    `Recebes fotogramas de ${videos.length} vídeo(s) do negócio. Cria UM Reel vertical, com cerca de ${target} segundos no total, juntando os melhores excertos.`,
     "Regras: começa pelo momento mais forte para prender quem vê; depois conta uma pequena história (antes → trabalho → resultado, se fizer sentido); termina com o melhor plano final.",
     `Cada excerto dura entre ${MIN_SEG} e ${MAX_SEG} segundos e tem de ficar dentro do vídeo (inicio + duracao <= duração do vídeo). Usa vários vídeos, evita repetir o mesmo plano e não incluas partes tremidas, escuras ou paradas.`,
     "Os fotogramas são só amostras: um excerto pode começar um pouco antes ou depois do instante visto.",
@@ -135,7 +135,7 @@ export default async (req) => {
   const data = await apiResponse.json();
   const text = (data.content || []).map((p) => (p.type === "text" ? p.text : "")).join("");
   const segments = cleanSegments(extractJson(text)?.segmentos, videos, target);
-  if (segments.length < 2) {
+  if (segments.length < 1) {
     await refund();
     return fail("A IA não conseguiu escolher excertos. Tenta outra vez.", 502);
   }
