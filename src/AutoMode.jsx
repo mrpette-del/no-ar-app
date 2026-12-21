@@ -677,6 +677,7 @@ function MusicPicker({ item, onApply }) {
   const [gen, setGen] = useState({ loading: false, configured: null, tracks: [], error: "" });
   const [mine, setMine] = useState({ busy: false, progress: 0, error: "" });
   const fileRef = useRef(null);
+  const dirRef = useRef(null);
   const audioRef = useRef(null);
 
   useEffect(() => {
@@ -788,7 +789,17 @@ function MusicPicker({ item, onApply }) {
                 type="button" onClick={() => fileRef.current?.click()} disabled={mine.busy} className="osw"
                 style={{ ...chip(false), borderColor: C.red, width: "100%", padding: "12px" }}
               >
-                {mine.busy ? `A enviar… ${Math.round(mine.progress * 100)}%` : "Carregar a minha música"}
+                {mine.busy ? `A enviar… ${Math.round(mine.progress * 100)}%` : "Escolher música da galeria"}
+              </button>
+              <input
+                ref={dirRef} type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac" hidden
+                onChange={(e) => { uploadMine(e.target.files?.[0]); e.target.value = ""; }}
+              />
+              <button
+                type="button" onClick={() => dirRef.current?.click()} disabled={mine.busy} className="osw"
+                style={{ ...chip(false), borderColor: C.red, width: "100%", padding: "12px", marginTop: 8 }}
+              >
+                Carregar música de um diretório
               </button>
               <div style={{ color: C.steel, fontSize: 12, marginTop: 8 }}>
                 Mp3, m4a ou wav, até 25 MB. Usa só música de que tenhas os direitos: as redes podem silenciar ou bloquear vídeos com música protegida.

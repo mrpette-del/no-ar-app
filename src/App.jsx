@@ -805,10 +805,32 @@ function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) 
 /* ---------------- STEP 4: MUSIC ---------------- */
 function StepMusic({ mood, setMood, track, setTrack }) {
   const list = PLAYLISTS[mood];
+  const galleryRef = useRef(null);
+  const filesRef = useRef(null);
+  const pickFile = (file) => {
+    if (!file) return;
+    setTrack({ title: file.name.replace(/\.[^.]+$/, "").slice(0, 40), artist: "A minha música", mood: "A minha", bpm: "", own: true });
+  };
+  const ownBtn = {
+    display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 14px", borderRadius: 10, cursor: "pointer",
+    border: "1px solid rgba(255,59,92,0.6)", background: "rgba(255,59,92,0.12)", color: "#FFF8F5", fontSize: 14,
+  };
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Som</h2>
       <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a energia do conteúdo e depois a faixa.</p>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
+        <input ref={galleryRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={filesRef} type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" style={ownBtn} onClick={() => galleryRef.current?.click()}><Music2 size={15} /> Escolher música da galeria</button>
+        <button type="button" style={ownBtn} onClick={() => filesRef.current?.click()}><Upload size={15} /> Carregar música de um diretório</button>
+      </div>
+      {track?.own && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", marginBottom: 14, borderRadius: 10, border: "1px solid #FF3B5C", background: "rgba(255,59,92,0.08)", fontSize: 14 }}>
+          <Check size={16} color="#FF3B5C" /> <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{track.title}</span>
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
         {MOODS.map((m) => (
