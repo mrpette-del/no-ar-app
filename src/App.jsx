@@ -705,10 +705,16 @@ function thumbnailBase64(file, mediaType) {
     const fail = () => { URL.revokeObjectURL(url); reject(new Error("Não consegui ler o ficheiro neste telemóvel.")); };
     if (mediaType === "video") {
       const v = document.createElement("video");
-      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
-      v.onerror = fail;
-      v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 1) / 2); };
-      v.onseeked = () => done(v, v.videoWidth, v.videoHeight);
+      v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
+      const timer = setTimeout(fail, 20000);
+      const shoot = () => { clearTimeout(timer); done(v, v.videoWidth, v.videoHeight); };
+      v.onerror = () => { clearTimeout(timer); fail(); };
+      v.onloadedmetadata = () => {
+        // Alguns telemóveis só mostram o fotograma depois de "tocar" um instante.
+        v.onseeked = shoot;
+        try { v.currentTime = Math.min(1, (v.duration || 1) / 2) || 0.1; } catch { shoot(); }
+      };
+      v.load();
     } else {
       const img = new Image();
       img.onload = () => done(img, img.naturalWidth, img.naturalHeight);

@@ -140,6 +140,8 @@ export default async (req) => {
 
   if (!apiResponse.ok) {
     await refund();
+    const detail = await apiResponse.text().catch(() => "");
+    console.error("analyze: Anthropic", apiResponse.status, detail.slice(0, 300));
     return fail(`A API da Anthropic respondeu com erro ${apiResponse.status}.`, 502);
   }
 
