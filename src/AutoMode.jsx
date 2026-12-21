@@ -183,13 +183,26 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   // Junta (ou retira) a banda sonora: gera outra vez o endereço do vídeo final com a música.
   const applyMusic = useCallback(async (item, music) => {
     patch(item.id, { status: "editing", error: "" });
-    try {
-      const url = finalUrl(item.asset, item.edicao, music);
-      await waitForAsset(url, "video");
-      patch(item.id, { status: "ready", finalUrl: url, music });
-    } catch (err) {
-      patch(item.id, { status: "ready", error: err.message });
+    let lastUrl = "";
+    let lastErr;
+    for (const variant of music ? [0, 1, 2] : [0]) {
+      try {
+        const url = finalUrl(item.asset, item.edicao, music, variant);
+        lastUrl = url;
+        await waitForAsset(url, "video");
+        patch(item.id, { status: "ready", finalUrl: url, music });
+        return;
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    // Todas as formas falharam: pede ao servidor o motivo exato do Cloudinary.
+    let reason = "";
+    try {
+      const d = await callApi("/api/compose", { probe: lastUrl });
+      reason = ` Cloudinary: ${d.status} ${d.reason || "sem detalhe"}`;
+    } catch { /* sem detalhe */ }
+    patch(item.id, { status: "ready", error: `Não foi possível juntar a música ao vídeo.${reason} ${lastErr?.message || ""}`.trim() });
   }, [patch]);
 
   // Impede que o mesmo post seja enviado duas vezes (duplo toque, "Aprovar todos" + auto-aprovação).

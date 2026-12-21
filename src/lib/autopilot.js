@@ -215,8 +215,8 @@ function effectParts(edicao) {
 }
 
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
-export function finalUrl(asset, edicao, music) {
-  const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset)) : [];
+export function finalUrl(asset, edicao, music, musicVariant = 0) {
+  const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset), musicVariant) : [];
   if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio]);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
