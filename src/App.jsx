@@ -8,6 +8,7 @@ import {
   LayoutDashboard, CreditCard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
+import { callApi, uploadToCloudinary, analysisUrl, waitForAsset } from "./lib/autopilot.js";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
 /* ---------- design tokens ----------
@@ -375,7 +376,7 @@ export default function App() {
             <StepEdit mediaURL={mediaURL} mediaType={mediaType} edit={edit} setEdit={setEdit} platform={platform} />
           )}
           {step === 3 && (
-            <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} />
+            <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} mediaFile={mediaFile} mediaType={mediaType} />
           )}
           {step === 4 && <StepMusic mood={mood} setMood={setMood} track={track} setTrack={setTrack} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
@@ -688,11 +689,79 @@ function SliderRow({ label, value, min, max, onChange }) {
 }
 
 /* ---------------- STEP 3: CAPTION ---------------- */
-function StepCaption({ customCaption, setCustomCaption }) {
+function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) {
+  const [templates, setTemplates] = useState([]);
+  const [templateId, setTemplateId] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const assetRef = useRef(null); // ficheiro já enviado para a análise: evita enviar duas vezes
+
+  useEffect(() => {
+    let alive = true;
+    callApi("/api/profile", null, "GET")
+      .then((acc) => {
+        if (!alive) return;
+        const b = acc?.profile?.business || {};
+        const list = Array.isArray(b.templates) ? b.templates : [];
+        setTemplates(list);
+        setTemplateId(b.activeTemplate || list[0]?.id || "");
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => { assetRef.current = null; }, [mediaFile]);
+
+  const generate = async () => {
+    if (!mediaFile) { setError("Carrega primeiro uma fotografia ou um vídeo."); return; }
+    setError("");
+    try {
+      if (!assetRef.current) {
+        setBusy("A enviar o ficheiro…");
+        assetRef.current = await uploadToCloudinary(mediaFile);
+      }
+      setBusy("A escrever a legenda…");
+      const preview = analysisUrl(assetRef.current);
+      await waitForAsset(preview, "image", { timeoutMs: 60000, intervalMs: 2000 });
+      const result = await callApi("/api/analyze", {
+        imageUrl: preview, mediaType: mediaType === "video" ? "video" : "image",
+        ...(templateId ? { templateId } : {}),
+      });
+      setCustomCaption([result.legenda, result.hashtags].filter(Boolean).join("\n\n"));
+    } catch (e) {
+      setError(e.message || "Não foi possível criar a legenda.");
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Legenda</h2>
-      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 18 }}>Escreve a legenda e as hashtags do teu post.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 18 }}>Escreve a legenda e as hashtags do teu post, ou cria-a com IA.</p>
+
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+        {templates.length > 1 && (
+          <select
+            value={templateId} onChange={(e) => setTemplateId(e.target.value)} aria-label="Template"
+            style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "10px 12px", color: "#FFF8F5", fontSize: 14, maxWidth: "100%" }}
+          >
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        )}
+        <button
+          type="button" onClick={generate} disabled={Boolean(busy)} className="osw"
+          style={{
+            display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 16px", borderRadius: 10, cursor: busy ? "default" : "pointer",
+            border: "1px solid rgba(255,59,92,0.6)", background: "rgba(255,59,92,0.12)", color: "#FFF8F5", fontSize: 14,
+          }}
+        >
+          {busy ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Sparkles size={15} />}
+          {busy || "Criar legenda com IA"}
+        </button>
+      </div>
+      {error && <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 10 }}>{error}</div>}
+
       <textarea
         value={customCaption} onChange={(e) => setCustomCaption(e.target.value)}
         placeholder="Escreve aqui a tua legenda." rows={10}
