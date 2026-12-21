@@ -8,7 +8,7 @@ import {
   LayoutDashboard, CreditCard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
-import { callApi, uploadToCloudinary, analysisUrl, waitForAsset } from "./lib/autopilot.js";
+import { callApi } from "./lib/autopilot.js";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
 /* ---------- design tokens ----------
@@ -689,12 +689,40 @@ function SliderRow({ label, value, min, max, onChange }) {
 }
 
 /* ---------------- STEP 3: CAPTION ---------------- */
+// Miniatura JPEG (até 1024 px) da foto ou de um fotograma do vídeo, em base64 (sem o prefixo).
+function thumbnailBase64(file, mediaType) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const done = (el, w, h) => {
+      const scale = Math.min(1, 1024 / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    };
+    const fail = () => { URL.revokeObjectURL(url); reject(new Error("Não consegui ler o ficheiro neste telemóvel.")); };
+    if (mediaType === "video") {
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      v.onerror = fail;
+      v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 1) / 2); };
+      v.onseeked = () => done(v, v.videoWidth, v.videoHeight);
+    } else {
+      const img = new Image();
+      img.onload = () => done(img, img.naturalWidth, img.naturalHeight);
+      img.onerror = fail;
+      img.src = url;
+    }
+  });
+}
+
 function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) {
   const [templates, setTemplates] = useState([]);
   const [templateId, setTemplateId] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const assetRef = useRef(null); // ficheiro já enviado para a análise: evita enviar duas vezes
 
   useEffect(() => {
     let alive = true;
@@ -710,21 +738,14 @@ function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) 
     return () => { alive = false; };
   }, []);
 
-  useEffect(() => { assetRef.current = null; }, [mediaFile]);
-
   const generate = async () => {
     if (!mediaFile) { setError("Carrega primeiro uma fotografia ou um vídeo."); return; }
     setError("");
     try {
-      if (!assetRef.current) {
-        setBusy("A enviar o ficheiro…");
-        assetRef.current = await uploadToCloudinary(mediaFile);
-      }
       setBusy("A escrever a legenda…");
-      const preview = analysisUrl(assetRef.current);
-      await waitForAsset(preview, "image", { timeoutMs: 60000, intervalMs: 2000 });
+      const imageData = await thumbnailBase64(mediaFile, mediaType);
       const result = await callApi("/api/analyze", {
-        imageUrl: preview, mediaType: mediaType === "video" ? "video" : "image",
+        imageData, mediaType: mediaType === "video" ? "video" : "image",
         ...(templateId ? { templateId } : {}),
       });
       setCustomCaption([result.legenda, result.hashtags].filter(Boolean).join("\n\n"));

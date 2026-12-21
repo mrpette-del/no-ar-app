@@ -73,9 +73,13 @@ export default async (req) => {
   if (!body) return fail("Pedido inválido.");
 
   // A imagem tem de estar na pasta Cloudinary deste utilizador.
+  // Ou então uma miniatura JPEG enviada diretamente pela app (modo manual: mais rápido).
+  const imageData = typeof body.imageData === "string" ? body.imageData : "";
   const imageUrl = String(body.imageUrl || "");
   const cloud = process.env.CLOUDINARY_CLOUD_NAME || "";
-  if (!cloud || !imageUrl.startsWith(`https://res.cloudinary.com/${cloud}/`) || !imageUrl.includes(`/no-ar/${user.id}/`)) {
+  if (imageData) {
+    if (imageData.length > 2_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(imageData)) return fail("A imagem não é válida.");
+  } else if (!cloud || !imageUrl.startsWith(`https://res.cloudinary.com/${cloud}/`) || !imageUrl.includes(`/no-ar/${user.id}/`)) {
     return fail("A imagem tem de estar alojada na tua pasta do Cloudinary.");
   }
 
@@ -122,7 +126,7 @@ export default async (req) => {
           {
             role: "user",
             content: [
-              { type: "image", source: { type: "url", url: imageUrl } },
+              { type: "image", source: imageData ? { type: "base64", media_type: "image/jpeg", data: imageData } : { type: "url", url: imageUrl } },
               { type: "text", text: "Analisa a imagem e responde com o JSON pedido." },
             ],
           },
