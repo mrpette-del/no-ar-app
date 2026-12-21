@@ -29,7 +29,33 @@ export default async (req) => {
       params: { fields: "id,name,access_token,instagram_business_account{id,username}", limit: 100, access_token: long.access_token },
     });
     // Prefere a página que tem Instagram ligado; aceita também uma página só de Facebook.
-    const usable = (pages.data || []).filter((p) => p.access_token);
+    let usable = (pages.data || []).filter((p) => p.access_token);
+
+    // Páginas geridas através de um portfólio de negócio não aparecem em me/accounts.
+    // Neste caso vão-se buscar as páginas escolhidas no ecrã de permissões (granular_scopes).
+    if (!usable.length) {
+      try {
+        const dbg = await graph("debug_token", {
+          params: { input_token: long.access_token, access_token: `${appId}|${appSecret}` },
+        });
+        const ids = new Set();
+        for (const g of dbg?.data?.granular_scopes || []) {
+          if (["pages_show_list", "pages_manage_posts", "pages_read_engagement"].includes(g.scope)) {
+            for (const id of g.target_ids || []) ids.add(String(id));
+          }
+        }
+        const found = [];
+        for (const id of [...ids].slice(0, 20)) {
+          try {
+            const p = await graph(id, {
+              params: { fields: "id,name,access_token,instagram_business_account{id,username}", access_token: long.access_token },
+            });
+            if (p?.access_token) found.push(p);
+          } catch { /* sem acesso a esta página: tenta a seguinte */ }
+        }
+        usable = found;
+      } catch { /* sem detalhe do token */ }
+    }
     const page = usable.find((p) => p.instagram_business_account?.id) || usable[0];
     if (!page) return back("sem-pagina");
 
