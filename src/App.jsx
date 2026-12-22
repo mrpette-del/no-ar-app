@@ -1088,13 +1088,17 @@ function PhonePreview({ mediaURL, mixUrl, mediaType, caption, track, schedule, p
               mediaType === "image" ? (
                 <img src={mediaURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} />
               ) : (
+                mixUrl ? (
+                  <video key={mixUrl} src={mixUrl} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
+                ) : (
                 <>
-                  <video key={mixUrl || "orig"} src={mixUrl || mediaURL} style={mixUrl ? { width: "100%", height: "100%", objectFit: "cover" } : { width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} muted={!mixUrl} loop playsInline
-                    ref={(el) => { if (el) playing ? el.play() : el.pause(); }} />
+                  <video src={mediaURL} style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} muted loop playsInline
+                    ref={(el) => { if (el) playing ? el.play()?.catch?.(() => {}) : el.pause(); }} />
                   <button onClick={() => setPlaying((p) => !p)} style={{ position: "absolute", inset: 0, background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {!playing && <div style={{ background: "rgba(0,0,0,0.5)", borderRadius: "50%", padding: 12 }}><Play size={20} color="#fff" /></div>}
                   </button>
                 </>
+                )
               )
             ) : (
               <span style={{ color: "#65576B", fontSize: 12 }}>o conteúdo aparece aqui</span>
