@@ -266,11 +266,41 @@ export default function App() {
     setEdit((e) => ({ ...e, aspect: PLATFORM_ASPECT[id] || e.aspect }));
   };
 
+  // Música no modo manual: o vídeo com a música é preparado já no passo Som, para ouvires antes de confirmar.
+  const [mix, setMix] = useState({ status: "idle" });
+  const editJson = JSON.stringify([edit.brightness, edit.contrast, edit.saturation]);
+  const mixKey = mediaFile && track?.file instanceof File && mediaType === "video"
+    ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}` : "";
+  const edicaoOf = () => ({
+    brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
+    contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
+    saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
+  });
+  useEffect(() => {
+    if (!mixKey) { setMix({ status: "idle" }); return undefined; }
+    let alive = true;
+    setMix({ status: "working", key: mixKey });
+    (async () => {
+      try {
+        const asset = await uploadToCloudinary(mediaFile);
+        const up = await uploadToCloudinary(track.file);
+        const music = { publicId: up.publicId, volume: 70, keepOriginal: false };
+        const url = finalUrl(asset, edicaoOf(), music, 0);
+        await waitForAsset(url, "video");
+        if (alive) setMix({ status: "ready", key: mixKey, asset, url });
+      } catch (e) {
+        if (alive) setMix({ status: "error", key: mixKey, error: e.message || "Não foi possível juntar a música." });
+      }
+    })();
+    return () => { alive = false; };
+  }, [mixKey]);
+
   const canNext = useMemo(() => {
     if (step === 1) return !!mediaURL;
     if (step === 3) return customCaption.trim().length > 0;
+    if (step === 4 && mixKey) return mix.status === "ready" && mix.key === mixKey;
     return true;
-  }, [step, mediaFile, track, customCaption]);
+  }, [step, mediaFile, track, customCaption, mix, mixKey]);
 
   const goNext = () => setStep((s) => Math.min(6, s + 1));
   const goBack = () => setStep((s) => Math.max(1, s - 1));
@@ -282,19 +312,25 @@ export default function App() {
     setPublishError("");
     setPublishing(true);
     try {
-      const asset = await uploadToCloudinary(mediaFile);
+      const reuse = mix.status === "ready" && mix.key === mixKey && mixKey;
+      const asset = reuse ? mix.asset : await uploadToCloudinary(mediaFile);
       const edicao = {
         brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
         contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
         saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
       };
-      let music = null;
-      if (track?.file instanceof File && asset.resourceType === "video") {
-        const up = await uploadToCloudinary(track.file);
-        music = { publicId: up.publicId, volume: 70, keepOriginal: false };
+      let url;
+      if (reuse) {
+        url = mix.url;
+      } else {
+        let music = null;
+        if (track?.file instanceof File && asset.resourceType === "video") {
+          const up = await uploadToCloudinary(track.file);
+          music = { publicId: up.publicId, volume: 70, keepOriginal: false };
+        }
+        url = finalUrl(asset, edicao, music, 0);
+        await waitForAsset(url, asset.resourceType);
       }
-      const url = finalUrl(asset, edicao, music, 0);
-      await waitForAsset(url, asset.resourceType);
       await callApi("/api/enqueue", {
         nicho: "manual", tipo: mediaType === "video" ? "Vídeo" : "Foto", url,
         legenda: customCaption.trim(), hashtags: "",
@@ -443,7 +479,7 @@ export default function App() {
           {step === 3 && (
             <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} mediaFile={mediaFile} mediaType={mediaType} />
           )}
-          {step === 4 && <StepMusic mood={mood} setMood={setMood} track={track} setTrack={setTrack} />}
+          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
           {step === 6 && (
             <StepReady
@@ -868,8 +904,7 @@ function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) 
 }
 
 /* ---------------- STEP 4: MUSIC ---------------- */
-function StepMusic({ mood, setMood, track, setTrack }) {
-  const list = PLAYLISTS[mood];
+function StepMusic({ track, setTrack, mix, mixKey, mediaType }) {
   const galleryRef = useRef(null);
   const filesRef = useRef(null);
   const [musicErr, setMusicErr] = useState("");
@@ -907,9 +942,29 @@ function StepMusic({ mood, setMood, track, setTrack }) {
         </div>
       )}
 
+      {track?.own && (
+        <div style={{ marginBottom: 14 }}>
+          <button type="button" onClick={() => setTrack(null)} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Sem música</button>
+        </div>
+      )}
+      {mixKey && mix.key === mixKey && mix.status === "working" && (
+        <div style={{ color: "#A99CAD", fontSize: 14, marginBottom: 14 }}>A juntar a música ao vídeo… demora cerca de 1 minuto. Depois podes ouvir antes de continuar.</div>
+      )}
+      {mixKey && mix.key === mixKey && mix.status === "error" && (
+        <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 14 }}>{mix.error}</div>
+      )}
+      {mixKey && mix.key === mixKey && mix.status === "ready" && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ color: "#A99CAD", fontSize: 13, marginBottom: 8 }}>Ouve o resultado. Se estiver bem, carrega em Seguinte.</div>
+          <video key={mix.url} src={mix.url} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 260, borderRadius: 12, background: "#000" }} />
+        </div>
+      )}
+      {track?.own && mediaType !== "video" && (
+        <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 14 }}>A música só pode ser juntada a vídeos.</div>
+      )}
       {musicErr && <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 10 }}>{musicErr}</div>}
       <p style={{ color: "#A99CAD", fontSize: 13 }}>
-        A música escolhida substitui o som original do vídeo e é juntada ao vídeo quando confirmas o agendamento. Se não escolheres música, o vídeo mantém o som original. Usa só música de que tenhas os direitos.
+        A música escolhida substitui o som original do vídeo. É juntada logo que a escolhes, para a ouvires antes de agendares. Se não escolheres música, o vídeo mantém o som original. Usa só música de que tenhas os direitos.
       </p>
     </div>
   );
