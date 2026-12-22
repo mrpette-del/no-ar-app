@@ -488,6 +488,21 @@ export default function App() {
             />
           )}
 
+          {step === 6 && (
+            <div style={{ display: "flex", marginTop: 16 }}>
+              <button
+                onClick={goBack} disabled={publishing || published}
+                style={{
+                  display: "flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8,
+                  background: "transparent", border: "1px solid rgba(255,255,255,0.14)",
+                  color: publishing || published ? "#65576B" : "#FFF8F5", cursor: publishing || published ? "default" : "pointer", fontSize: 14,
+                }}
+              >
+                <ChevronLeft size={16} /> Voltar
+              </button>
+            </div>
+          )}
+
           {step < 6 && (
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 28 }}>
               <button
