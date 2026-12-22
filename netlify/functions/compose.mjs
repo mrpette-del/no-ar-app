@@ -73,7 +73,7 @@ export default async (req) => {
         if (!r.ok) return { ok: false, status: r.status, reason: r.headers.get("x-cld-error") || "" };
         const j = await r.json().catch(() => ({}));
         const audio = j?.output?.audio || j?.audio || null;
-        return { ok: true, audio: Boolean(audio && (audio.codec || audio.bit_rate || audio.frequency || Object.keys(audio).length)), status: 200 };
+        return { ok: true, audio: Boolean(audio && Object.keys(audio).length), status: 200, info: JSON.stringify({ out: j?.output?.audio || null, inp: j?.input?.audio || null }).slice(0, 200) };
       } catch (e) {
         return { ok: false, reason: String(e?.message || e) };
       }

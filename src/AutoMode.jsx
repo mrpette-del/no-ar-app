@@ -186,6 +186,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     let lastUrl = "";
     let lastErr;
     let order = music ? [0, 1, 2] : [0];
+    let musicInfo = "";
     if (music) {
       // O servidor testa as 3 formas com o som original retirado e diz quais ficam mesmo com áudio.
       try {
@@ -200,14 +201,17 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           });
           return;
         }
-      } catch { /* sem teste: tenta pela ordem normal */ }
+        musicInfo = `Teste do servidor: ${results.map((r, i) => `forma ${i + 1} ${r.audio ? "com áudio" : "sem áudio"}${r.status && r.status !== 200 ? ` (${r.status} ${r.reason || ""})` : ""}`).join("; ")}.`;
+      } catch (e) {
+        musicInfo = `O teste do servidor falhou: ${e.message}`;
+      }
     }
     for (const variant of order) {
       try {
         const url = finalUrl(item.asset, item.edicao, music, variant);
         lastUrl = url;
         await waitForAsset(url, "video");
-        patch(item.id, { status: "ready", finalUrl: url, music });
+        patch(item.id, { status: "ready", finalUrl: url, music, musicInfo: music ? `${musicInfo} Usada a forma ${variant + 1}.` : "" });
         return;
       } catch (err) {
         lastErr = err;
@@ -816,6 +820,7 @@ function MusicPicker({ item, onApply }) {
           <button type="button" onClick={() => onApply(null)} style={chip(false)}>Sem música</button>
         )}
       </div>
+      {item.music && item.musicInfo && <div style={{ color: C.steel, fontSize: 11, marginTop: 6, wordBreak: "break-word" }}>{item.musicInfo}</div>}
 
       {open && (
         <div
