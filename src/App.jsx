@@ -148,6 +148,7 @@ function filterString(edit) {
 const NAV = [
   { id: "painel", label: "Painel", Icon: LayoutDashboard },
   { id: "publicar", label: "Publicar", Icon: Upload },
+  { id: "rascunhos", label: "Rascunhos", Icon: Bookmark },
   { id: "agenda", label: "Agenda", Icon: CalendarClock },
   { id: "manual", label: "Manual", Icon: SlidersHorizontal },
   { id: "redes", label: "Redes", Icon: Link2 },

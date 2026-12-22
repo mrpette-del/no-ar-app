@@ -61,6 +61,26 @@ export default async (req) => {
   const body = await readJson(req);
   if (!body) return fail("Pedido inválido.");
 
+  // Música: o servidor pede ao Cloudinary a informação de cada variante e diz quais têm mesmo áudio.
+  if (Array.isArray(body.mix)) {
+    const results = await Promise.all(body.mix.slice(0, 4).map(async (u) => {
+      const url = String(u || "");
+      const i = url.indexOf("/no-ar/", url.indexOf("/video/upload/"));
+      if (!url.startsWith(`https://res.cloudinary.com/${cloud}/`) || i < 0) return { ok: false, reason: "endereço inválido" };
+      const infoUrl = `${url.slice(0, i)}/fl_getinfo${url.slice(i).replace(/\.mp4$/, ".json")}`;
+      try {
+        const r = await fetch(infoUrl, { signal: AbortSignal.timeout(45000) });
+        if (!r.ok) return { ok: false, status: r.status, reason: r.headers.get("x-cld-error") || "" };
+        const j = await r.json().catch(() => ({}));
+        const audio = j?.output?.audio || j?.audio || null;
+        return { ok: true, audio: Boolean(audio && (audio.codec || audio.bit_rate || audio.frequency || Object.keys(audio).length)), status: 200 };
+      } catch (e) {
+        return { ok: false, reason: String(e?.message || e) };
+      }
+    }));
+    return json({ results });
+  }
+
   // Diagnóstico: o servidor testa um endereço do Cloudinary e devolve o motivo da recusa.
   if (typeof body.probe === "string") {
     if (!body.probe.startsWith(`https://res.cloudinary.com/${cloud}/`)) return fail("Endereço inválido.");

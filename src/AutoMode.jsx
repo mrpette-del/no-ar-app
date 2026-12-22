@@ -185,7 +185,24 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     patch(item.id, { status: "editing", error: "" });
     let lastUrl = "";
     let lastErr;
-    for (const variant of music ? [0, 1, 2] : [0]) {
+    let order = music ? [0, 1, 2] : [0];
+    if (music) {
+      // O servidor testa as 3 formas com o som original retirado e diz quais ficam mesmo com áudio.
+      try {
+        const probes = [0, 1, 2].map((v) => finalUrl(item.asset, item.edicao, music, v, true));
+        const { results } = await callApi("/api/compose", { mix: probes });
+        const good = [0, 1, 2].filter((v) => results?.[v]?.audio);
+        if (good.length) order = good;
+        else {
+          patch(item.id, {
+            status: "ready",
+            error: `O Cloudinary não conseguiu juntar o áudio ao vídeo (${results.map((r) => r.audio === false ? "sem áudio" : (r.status || r.reason || "?")).join(" | ")}).`,
+          });
+          return;
+        }
+      } catch { /* sem teste: tenta pela ordem normal */ }
+    }
+    for (const variant of order) {
       try {
         const url = finalUrl(item.asset, item.edicao, music, variant);
         lastUrl = url;
@@ -348,6 +365,21 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   };
 
   const remove = (id) => setItems((prev) => prev.filter((i) => i.id !== id));
+
+  const renderCards = () => (
+    items.map((item) => (
+      <ItemCard
+        key={item.id} item={item}
+        onChange={(fields) => patch(item.id, fields)}
+        onApprove={() => approve(item)} onRemove={() => remove(item.id)}
+        onRetry={() => retry(item)} onNewCaption={(tid) => newCaption(item, typeof tid === "string" ? tid : undefined)}
+        onApplyMusic={(music) => applyMusic(item, music)}
+        templates={account?.profile?.business?.templates || []}
+        activeTemplate={account?.profile?.business?.activeTemplate}
+      />
+    ))
+  );
+
   const ready = items.filter((i) => i.status === "ready");
   const upcoming = posts.filter((p) => p.status === "queued" || p.status === "processing");
   const history = posts.filter((p) => p.status === "published" || p.status === "failed");
@@ -442,19 +474,22 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
                 )}
               </div>
               <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
-                {items.map((item) => (
-                  <ItemCard
-                    key={item.id} item={item}
-                    onChange={(fields) => patch(item.id, fields)}
-                    onApprove={() => approve(item)} onRemove={() => remove(item.id)}
-                    onRetry={() => retry(item)} onNewCaption={(tid) => newCaption(item, typeof tid === "string" ? tid : undefined)}
-                    onApplyMusic={(music) => applyMusic(item, music)}
-                    templates={account?.profile?.business?.templates || []}
-                    activeTemplate={account?.profile?.business?.activeTemplate}
-                  />
-                ))}
+                {renderCards()}
               </div>
             </>
+          )}
+        </>
+      )}
+
+      {view === "rascunhos" && (
+        <>
+          {title("Rascunhos", "Os teus posts ficam guardados aqui assim que o ficheiro é enviado. Continua onde ficaste.")}
+          {!items.length ? (
+            <div style={{ color: C.steel, fontSize: 14, textAlign: "center", padding: 40, background: C.panel, borderRadius: 16 }}>
+              Não tens rascunhos. <button type="button" style={{ ...ghostBtn, marginLeft: 8 }} onClick={() => onNavigate("publicar")}>Criar publicação</button>
+            </div>
+          ) : (
+            <div style={{ marginTop: 14, display: "grid", gap: 14 }}>{renderCards()}</div>
           )}
         </>
       )}
