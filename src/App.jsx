@@ -516,7 +516,7 @@ export default function App() {
         </div>
 
         <div style={{ gridArea: "preview", minWidth: 0 }}>
-          <PhonePreview mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
+          <PhonePreview mixUrl={mix.status === "ready" && mix.key === mixKey ? mix.url : ""} mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
         </div>
       </div>
       )}
@@ -1061,7 +1061,7 @@ function Row({ icon: Icon, label, value }) {
 }
 
 /* ---------------- PHONE PREVIEW ---------------- */
-function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform, edit, step }) {
+function PhonePreview({ mediaURL, mixUrl, mediaType, caption, track, schedule, platform, edit, step }) {
   const [playing, setPlaying] = useState(false);
   const platformLabel = PLATFORMS.find((p) => p.id === platform)?.label;
   const ratio = ASPECTS.find((a) => a.id === edit.aspect)?.ratio || "4 / 5";
@@ -1089,7 +1089,7 @@ function PhonePreview({ mediaURL, mediaType, caption, track, schedule, platform,
                 <img src={mediaURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} />
               ) : (
                 <>
-                  <video src={mediaURL} style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} muted loop playsInline
+                  <video key={mixUrl || "orig"} src={mixUrl || mediaURL} style={mixUrl ? { width: "100%", height: "100%", objectFit: "cover" } : { width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} muted={!mixUrl} loop playsInline
                     ref={(el) => { if (el) playing ? el.play() : el.pause(); }} />
                   <button onClick={() => setPlaying((p) => !p)} style={{ position: "absolute", inset: 0, background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {!playing && <div style={{ background: "rgba(0,0,0,0.5)", borderRadius: "50%", padding: 12 }}><Play size={20} color="#fff" /></div>}
