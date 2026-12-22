@@ -912,7 +912,7 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: "flex", gap: 14, flexWrap: "wrap", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden" }}>
       <div style={{ width: 150, minWidth: 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#09070B", borderRadius: 10, overflow: "hidden", position: "relative" }}>
         {media && (isVideo && item.finalUrl
-          ? <video src={media} controls muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ? <video key={media} src={media} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : isVideo
             ? <video src={media} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover", opacity: busy ? 0.5 : 1 }} />
             : <img src={media} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: busy ? 0.5 : 1 }} />)}
