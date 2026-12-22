@@ -718,7 +718,16 @@ function MusicPicker({ item, onApply }) {
     }
     setMine({ busy: true, progress: 0, error: "" });
     try {
-      const up = await uploadToCloudinary(file, (p) => setMine((m) => ({ ...m, progress: p })));
+      // Copia o ficheiro para a memória já: nalguns telemóveis o ficheiro da galeria deixa de poder
+      // ser lido depois de o seletor fechar.
+      let local;
+      try {
+        const data = await file.arrayBuffer();
+        local = new File([data], file.name || "musica.mp3", { type: file.type || "audio/mpeg" });
+      } catch {
+        throw new Error("Não consegui ler o ficheiro da galeria. Tenta o botão \"Carregar música de um diretório\".");
+      }
+      const up = await uploadToCloudinary(local, (p) => setMine((m) => ({ ...m, progress: p })));
       setMine({ busy: false, progress: 0, error: "" });
       onApply({ publicId: up.publicId, title: file.name.replace(/\.[^.]+$/, "").slice(0, 40), volume, keepOriginal });
       setOpen(false);

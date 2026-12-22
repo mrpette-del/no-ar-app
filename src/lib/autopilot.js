@@ -55,13 +55,24 @@ function writeStorage(key, value) {
 // A chave inclui o utilizador para que dois utilizadores no mesmo telemóvel não vejam os posts um do outro.
 const itemsKey = (userId) => `noar.autopilot.items.v2.${userId}`;
 
+// Rascunhos: cada post fica guardado assim que o ficheiro chega ao Cloudinary, mesmo antes de a IA acabar.
+// Ao reabrir a app, os que estavam a meio ficam como rascunho, prontos a retomar com "Tentar outra vez".
 export function loadItems(userId) {
   const items = readStorage(itemsKey(userId), []);
-  return Array.isArray(items) ? items.filter((i) => i.status === "ready") : [];
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((i) => i.asset && ["ready", "error", "analyzing", "editing", "uploading"].includes(i.status))
+    .map((i) => {
+      const preview = i.finalUrl || (i.localUrl && !String(i.localUrl).startsWith("blob:") ? i.localUrl : analysisUrl(i.asset));
+      if (i.status === "ready") return { ...i, localUrl: preview };
+      return {
+        ...i, localUrl: preview, status: "error", draft: true,
+        error: "Rascunho guardado. Carrega em \"Tentar outra vez\" para continuar.",
+      };
+    });
 }
-
 export function saveItems(userId, items) {
-  const keep = items.filter((i) => i.status === "ready").slice(0, 40);
+  const keep = items.filter((i) => i.asset && ["ready", "error", "analyzing", "editing", "uploading"].includes(i.status)).slice(0, 40);
   writeStorage(itemsKey(userId), keep.map(({ file, ...rest }) => rest));
 }
 
