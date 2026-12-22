@@ -231,7 +231,8 @@ export function finalUrl(asset, edicao, music, musicVariant = 0, strip) {
   if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio]);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
-  const crop = `ar_${out.aspect},c_fill,g_auto,w_${out.width}`;
+  // Nos vídeos o recorte automático por conteúdo (g_auto) é muito lento: corta-se pelo centro.
+  const crop = `ar_${out.aspect},c_fill,${resourceType === "video" ? "g_center" : "g_auto"},w_${out.width}`;
   const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
   const chain = [crop, ...effectParts(edicao), ...audio, quality].join("/");
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;

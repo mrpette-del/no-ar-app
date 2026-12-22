@@ -282,11 +282,10 @@ export default function App() {
     setMix({ status: "working", key: mixKey });
     (async () => {
       try {
-        const asset = await uploadToCloudinary(mediaFile);
-        const up = await uploadToCloudinary(track.file);
+        const [asset, up] = await Promise.all([uploadToCloudinary(mediaFile), uploadToCloudinary(track.file)]);
         const music = { publicId: up.publicId, volume: 70, keepOriginal: false };
         const url = finalUrl(asset, edicaoOf(), music, 0);
-        await waitForAsset(url, "video");
+        await waitForAsset(url, "video", { intervalMs: 1000 });
         if (alive) setMix({ status: "ready", key: mixKey, asset, url });
       } catch (e) {
         if (alive) setMix({ status: "error", key: mixKey, error: e.message || "Não foi possível juntar a música." });
