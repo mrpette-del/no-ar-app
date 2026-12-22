@@ -600,7 +600,7 @@ function Dashboard({ account, posts, ready, busy, onNavigate }) {
             <div style={{ display: "flex", gap: 14 }}>
               <div style={{ width: 72, height: 90, borderRadius: 12, overflow: "hidden", background: "#09070B", flexShrink: 0 }}>
                 {next.tipo === "Vídeo"
-                  ? <video src={next.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ? <video src={next.url} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   : <img src={next.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
               </div>
               <div style={{ minWidth: 0 }}>
@@ -665,7 +665,7 @@ function QueueCard({ post, onCancel }) {
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 14, display: "flex", gap: 14 }}>
       <div style={{ width: 76, height: isVideo ? 112 : 96, background: "#09070B", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
         {isVideo
-          ? <video src={post.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ? <video src={post.url} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : <img src={post.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
