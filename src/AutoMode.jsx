@@ -725,6 +725,7 @@ function MusicPicker({ item, onApply }) {
       out.push(`Vídeo: sem áudio ou não consegui ler (${String(e.message || e).slice(0, 60)}).`);
     }
     try {
+      if (!item.music) throw new Error("nenhuma música aplicada a este vídeo");
       const m = await stats(`https://res.cloudinary.com/${item.asset.cloudName}/video/upload/${item.music.publicId}.mp3`);
       out.push(`Música: ${m.dur.toFixed(0)} s, volume médio ${m.level}%.`);
     } catch (e) {
@@ -832,11 +833,12 @@ function MusicPicker({ item, onApply }) {
           <button type="button" onClick={() => onApply(null)} style={chip(false)}>Sem música</button>
         )}
       </div>
-      {item.music && item.finalUrl && (
+      {item.finalUrl && item.kind === "Vídeo" && (
         <div style={{ marginTop: 8 }}>
           <button type="button" disabled={check.busy} onClick={runCheck} style={chip(false)}>
             {check.busy ? "A verificar…" : "Verificar o áudio do vídeo"}
           </button>
+          <div style={{ color: C.steel, fontSize: 11, marginTop: 6 }}>Versão da app: 22 dez, 15:30</div>
           {check.text && <div style={{ color: C.steel, fontSize: 12, marginTop: 6, wordBreak: "break-word" }}>{check.text}</div>}
         </div>
       )}
