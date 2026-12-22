@@ -700,6 +700,38 @@ function MusicPicker({ item, onApply }) {
   const [open, setOpen] = useState(false);
   const [style, setStyle] = useState("");
   const [search, setSearch] = useState("");
+  const [check, setCheck] = useState({ busy: false, text: "" });
+  // Descodifica o vídeo final e a música no próprio telemóvel e diz o que cada um tem.
+  const runCheck = async () => {
+    setCheck({ busy: true, text: "" });
+    const stats = async (url) => {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`erro ${res.status}`);
+      const buf = await res.arrayBuffer();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const a = await ctx.decodeAudioData(buf);
+      const ch = a.getChannelData(0);
+      let sum = 0;
+      for (let i = 0; i < ch.length; i += 7) sum += ch[i] * ch[i];
+      ctx.close?.();
+      return { dur: a.duration, level: Math.round(Math.sqrt(sum / (ch.length / 7)) * 100) };
+    };
+    const out = [];
+    try {
+      const v = await stats(item.finalUrl);
+      out.push(`Vídeo: tem áudio, ${v.dur.toFixed(0)} s, volume médio ${v.level}%.`);
+    } catch (e) {
+      out.push(`Vídeo: sem áudio ou não consegui ler (${String(e.message || e).slice(0, 60)}).`);
+    }
+    try {
+      const m = await stats(`https://res.cloudinary.com/${item.asset.cloudName}/video/upload/${item.music.publicId}.mp3`);
+      out.push(`Música: ${m.dur.toFixed(0)} s, volume médio ${m.level}%.`);
+    } catch (e) {
+      out.push(`Música: não consegui ler (${String(e.message || e).slice(0, 60)}).`);
+    }
+    setCheck({ busy: false, text: out.join(" ") });
+  };
   const [volume, setVolume] = useState(item.music?.volume ?? 70);
   const [keepOriginal, setKeepOriginal] = useState(item.music?.keepOriginal ?? false);
   const [state, setState] = useState({ loading: false, configured: null, tracks: [], error: "" });
@@ -800,6 +832,14 @@ function MusicPicker({ item, onApply }) {
           <button type="button" onClick={() => onApply(null)} style={chip(false)}>Sem música</button>
         )}
       </div>
+      {item.music && item.finalUrl && (
+        <div style={{ marginTop: 8 }}>
+          <button type="button" disabled={check.busy} onClick={runCheck} style={chip(false)}>
+            {check.busy ? "A verificar…" : "Verificar o áudio do vídeo"}
+          </button>
+          {check.text && <div style={{ color: C.steel, fontSize: 12, marginTop: 6, wordBreak: "break-word" }}>{check.text}</div>}
+        </div>
+      )}
       {item.music && item.musicInfo && <div style={{ color: C.steel, fontSize: 11, marginTop: 6, wordBreak: "break-word" }}>{item.musicInfo}</div>}
 
       {open && (
