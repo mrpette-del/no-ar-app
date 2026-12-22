@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { saveManualDraft, loadManualDraft, clearManualDraft } from "./lib/manualDraft.js";
 import { formatDateTime } from "./lib/i18n.js";
 import {
   Upload, Music2, MessageSquareText, CalendarClock, Radio, ChevronRight, ChevronLeft,
@@ -200,6 +201,42 @@ export default function App() {
   const [published, setPublished] = useState(false);
 
   const fileInputRef = useRef(null);
+  const uid = session?.user?.id;
+  const draftReady = useRef(false);
+
+  // Rascunho do modo manual: recupera ao reabrir a app.
+  useEffect(() => {
+    if (!uid) return;
+    draftReady.current = false;
+    loadManualDraft(uid).then((d) => {
+      if (d?.file || d?.meta?.customCaption) {
+        const m = d.meta;
+        if (d.file) {
+          setMediaFile(d.file);
+          setMediaType(d.file.type.startsWith("video") ? "video" : "image");
+          setMediaURL(URL.createObjectURL(d.file));
+          setIsDemo(false);
+        }
+        if (m.customCaption) setCustomCaption(m.customCaption);
+        if (m.platform) setPlatform(m.platform);
+        if (m.edit) setEdit(m.edit);
+        if (m.category) setCategory(m.category);
+        if (m.tone) setTone(m.tone);
+        if (m.track) setTrack(m.track);
+        if (m.step) setStep(Math.min(5, m.step));
+        if (m.schedule && new Date(m.schedule).getTime() > Date.now() + 600000) setSchedule(m.schedule);
+      }
+      draftReady.current = true;
+    });
+  }, [uid]);
+
+  useEffect(() => {
+    if (!uid || !draftReady.current || published) return;
+    if (isDemo && !customCaption.trim()) { clearManualDraft(uid); return; }
+    saveManualDraft(uid, { customCaption, platform, edit, category, tone, track, step, schedule }, isDemo ? null : mediaFile);
+  }, [uid, mediaFile, isDemo, customCaption, platform, edit, category, tone, track, step, schedule, published]);
+
+  useEffect(() => { if (uid && published) clearManualDraft(uid); }, [uid, published]);
 
   const handleFile = useCallback((file) => {
     if (!file) return;
