@@ -8,7 +8,7 @@ import {
   LayoutDashboard, CreditCard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
-import { callApi } from "./lib/autopilot.js";
+import { callApi, uploadToCloudinary, finalUrl, waitForAsset } from "./lib/autopilot.js";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
 /* ---------- design tokens ----------
@@ -194,6 +194,7 @@ export default function App() {
   const [captionError, setCaptionError] = useState(null);
 
   const [schedule, setSchedule] = useState(() => nextBestSlot("instagram"));
+  const [publishError, setPublishError] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState(false);
 
@@ -235,12 +236,32 @@ export default function App() {
   const goNext = () => setStep((s) => Math.min(6, s + 1));
   const goBack = () => setStep((s) => Math.max(1, s - 1));
 
-  const handlePublish = () => {
+  // Publicação manual a sério: envia o ficheiro, aplica a edição e põe o post na fila das redes ligadas.
+  const handlePublish = async () => {
+    if (!mediaFile) { setPublishError("Carrega primeiro uma fotografia ou um vídeo."); return; }
+    if (!customCaption.trim()) { setPublishError("Escreve a legenda antes de confirmar."); return; }
+    setPublishError("");
     setPublishing(true);
-    setTimeout(() => {
-      setPublishing(false);
+    try {
+      const asset = await uploadToCloudinary(mediaFile);
+      const edicao = {
+        brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
+        contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
+        saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
+      };
+      const url = finalUrl(asset, edicao);
+      await waitForAsset(url, asset.resourceType);
+      await callApi("/api/enqueue", {
+        nicho: "manual", tipo: mediaType === "video" ? "Vídeo" : "Foto", url,
+        legenda: customCaption.trim(), hashtags: "",
+        publishAt: new Date(schedule).toISOString(),
+      });
       setPublished(true);
-    }, 1400);
+    } catch (e) {
+      setPublishError(e.message || "Não foi possível agendar a publicação.");
+    } finally {
+      setPublishing(false);
+    }
   };
 
   if (session === undefined && supabaseConfigured) {
@@ -383,7 +404,7 @@ export default function App() {
           {step === 6 && (
             <StepReady
               mediaType={mediaType} caption={customCaption} track={track} schedule={schedule}
-              platform={platform} edit={edit} publishing={publishing} published={published} onPublish={handlePublish}
+              platform={platform} edit={edit} publishing={publishing} published={published} onPublish={handlePublish} error={publishError}
             />
           )}
 
@@ -906,8 +927,22 @@ function StepSchedule({ schedule, setSchedule, platform }) {
 }
 
 /* ---------------- STEP 6: READY ---------------- */
-function StepReady({ mediaType, caption, track, schedule, platform, edit, publishing, published, onPublish }) {
-  const platformLabel = PLATFORMS.find((p) => p.id === platform)?.label;
+function StepReady({ mediaType, caption, track, schedule, platform, edit, publishing, published, onPublish, error }) {
+  const [nets, setNets] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    callApi("/api/profile", null, "GET").then((acc) => {
+      if (!alive) return;
+      const labels = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+      const list = Object.keys(labels).filter((n) => {
+        const c = acc.connections?.[n];
+        return c?.connected && !c.needsReconnect && acc.profile?.networks?.[n] && (n !== "tiktok" || mediaType === "video");
+      }).map((n) => labels[n]);
+      setNets(list);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [mediaType]);
+  const platformLabel = nets ? (nets.length ? nets.join(", ") : "Nenhuma rede ligada") : PLATFORMS.find((p) => p.id === platform)?.label;
   const presetLabel = EDIT_PRESETS.find((p) => p.id === edit.preset)?.label || "Personalizado";
   return (
     <div>
@@ -916,7 +951,7 @@ function StepReady({ mediaType, caption, track, schedule, platform, edit, publis
 
       <div style={{ background: "#17111D", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <Row icon={mediaType === "video" ? VideoIcon : ImageIcon} label="Media" value={mediaType === "video" ? "Vídeo/Reel" : "Fotografia"} />
-        <Row icon={Radio} label="Plataforma" value={platformLabel} />
+        <Row icon={Radio} label="Redes" value={platformLabel} />
         <Row icon={SlidersHorizontal} label="Edição" value={`${presetLabel} · ${edit.aspect}${edit.rotate ? ` · rodado ${edit.rotate}°` : ""}`} />
         <Row icon={MessageSquareText} label="Legenda" value={caption ? `${caption.slice(0, 60)}${caption.length > 60 ? "…" : ""}` : "—"} />
         <Row icon={Music2} label="Som" value={track ? `${track.title} · ${track.artist}` : "—"} />
@@ -934,8 +969,9 @@ function StepReady({ mediaType, caption, track, schedule, platform, edit, publis
         }}
       >
         {publishing && <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />}
-        {published ? <><Check size={16} /> No ar</> : publishing ? "A agendar…" : "Confirmar agendamento"}
+        {published ? <><Check size={16} /> Agendado</> : publishing ? "A agendar…" : "Confirmar agendamento"}
       </button>
+      {error && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{error}</div>}
     </div>
   );
 }
