@@ -209,6 +209,7 @@ export default function App() {
     if (!uid) return;
     draftReady.current = false;
     loadManualDraft(uid).then((d) => {
+      try {
       if (d?.file || d?.meta?.customCaption) {
         const m = d.meta;
         if (d.file) {
@@ -219,13 +220,14 @@ export default function App() {
         }
         if (m.customCaption) setCustomCaption(m.customCaption);
         if (m.platform) setPlatform(m.platform);
-        if (m.edit) setEdit(m.edit);
+        if (m.edit && typeof m.edit === "object") setEdit((e) => ({ ...e, ...m.edit }));
         if (m.category) setCategory(m.category);
         if (m.tone) setTone(m.tone);
         if (m.track) setTrack(m.track);
-        if (m.step) setStep(Math.min(5, m.step));
-        if (m.schedule && new Date(m.schedule).getTime() > Date.now() + 600000) setSchedule(m.schedule);
+        if (m.step) setStep(Math.max(1, Math.min(5, Number(m.step) || 1)));
+        if (m.schedule) { const dt = new Date(m.schedule); if (!Number.isNaN(dt.getTime()) && dt.getTime() > Date.now() + 600000) setSchedule(dt); }
       }
+      } catch { clearManualDraft(uid); }
       draftReady.current = true;
     });
   }, [uid]);
