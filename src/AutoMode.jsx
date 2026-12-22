@@ -186,32 +186,12 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     let lastUrl = "";
     let lastErr;
     let order = music ? [0, 1, 2] : [0];
-    let musicInfo = "";
-    if (music) {
-      // O servidor testa as 3 formas com o som original retirado e diz quais ficam mesmo com áudio.
-      try {
-        const probes = [0, 1, 2].map((v) => finalUrl(item.asset, item.edicao, music, v, true));
-        const { results } = await callApi("/api/compose", { mix: probes });
-        const good = [0, 1, 2].filter((v) => results?.[v]?.audio);
-        if (good.length) order = good;
-        else {
-          patch(item.id, {
-            status: "ready",
-            error: `O Cloudinary não conseguiu juntar o áudio ao vídeo (${results.map((r) => r.audio === false ? "sem áudio" : (r.status || r.reason || "?")).join(" | ")}).`,
-          });
-          return;
-        }
-        musicInfo = `Teste do servidor: ${results.map((r, i) => `forma ${i + 1} ${r.audio ? "com áudio" : "sem áudio"}${r.status && r.status !== 200 ? ` (${r.status} ${r.reason || ""})` : ""}`).join("; ")}.`;
-      } catch (e) {
-        musicInfo = `O teste do servidor falhou: ${e.message}`;
-      }
-    }
     for (const variant of order) {
       try {
         const url = finalUrl(item.asset, item.edicao, music, variant);
         lastUrl = url;
         await waitForAsset(url, "video");
-        patch(item.id, { status: "ready", finalUrl: url, music, musicInfo: music ? `${musicInfo} Usada a forma ${variant + 1}.` : "" });
+        patch(item.id, { status: "ready", finalUrl: url, music, musicInfo: ""});
         return;
       } catch (err) {
         lastErr = err;
