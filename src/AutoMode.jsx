@@ -148,7 +148,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   /* ---------- pipeline de um ficheiro ---------- */
 
   // Passo 2 e 3: a IA vê a imagem, sugere a edição e a legenda; depois geramos o ficheiro final.
-  const analyzeAndEdit = useCallback(async (id, asset, templateId) => {
+  const analyzeAndEdit = useCallback(async (id, asset, templateId, music) => {
     patch(id, { status: "analyzing", error: "" });
     const preview = analysisUrl(asset);
     await waitForAsset(preview, "image", { timeoutMs: 60000, intervalMs: 2000 });
@@ -158,7 +158,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     });
 
     patch(id, { status: "editing" });
-    const url = finalUrl(asset, result.edicao);
+    const url = finalUrl(asset, result.edicao, music);
     try {
       await waitForAsset(url, asset.resourceType);
     } catch (err) {
@@ -336,7 +336,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
   const newCaption = (item, templateId) => {
     if (!item.asset) return;
-    enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId).catch((e) => patch(item.id, { status: "ready", error: e.message })));
+    enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId, item.music).catch((e) => patch(item.id, { status: "ready", error: e.message })));
   };
 
   const cancelPost = async (post) => {
