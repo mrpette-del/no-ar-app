@@ -223,7 +223,7 @@ export default function App() {
         if (m.edit && typeof m.edit === "object") setEdit((e) => ({ ...e, ...m.edit }));
         if (m.category) setCategory(m.category);
         if (m.tone) setTone(m.tone);
-        if (m.track) setTrack(m.track);
+        if (m.track && !m.track.own) setTrack(m.track);
         if (m.step) setStep(Math.max(1, Math.min(5, Number(m.step) || 1)));
         if (m.schedule) { const dt = new Date(m.schedule); if (!Number.isNaN(dt.getTime()) && dt.getTime() > Date.now() + 600000) setSchedule(dt); }
       }
@@ -269,7 +269,6 @@ export default function App() {
   const canNext = useMemo(() => {
     if (step === 1) return !!mediaURL;
     if (step === 3) return customCaption.trim().length > 0;
-    if (step === 4) return !!track;
     return true;
   }, [step, mediaFile, track, customCaption]);
 
@@ -289,7 +288,12 @@ export default function App() {
         contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
         saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
       };
-      const url = finalUrl(asset, edicao);
+      let music = null;
+      if (track?.file instanceof File && asset.resourceType === "video") {
+        const up = await uploadToCloudinary(track.file);
+        music = { publicId: up.publicId, volume: 70, keepOriginal: false };
+      }
+      const url = finalUrl(asset, edicao, music, 0);
       await waitForAsset(url, asset.resourceType);
       await callApi("/api/enqueue", {
         nicho: "manual", tipo: mediaType === "video" ? "Vídeo" : "Foto", url,
@@ -868,9 +872,19 @@ function StepMusic({ mood, setMood, track, setTrack }) {
   const list = PLAYLISTS[mood];
   const galleryRef = useRef(null);
   const filesRef = useRef(null);
-  const pickFile = (file) => {
+  const [musicErr, setMusicErr] = useState("");
+  const pickFile = async (file) => {
     if (!file) return;
-    setTrack({ title: file.name.replace(/\.[^.]+$/, "").slice(0, 40), artist: "A minha música", mood: "A minha", bpm: "", own: true });
+    setMusicErr("");
+    if (file.size > 25 * 1024 * 1024) { setMusicErr("O ficheiro é grande demais (máximo 25 MB)."); return; }
+    try {
+      // Copia para a memória já: nalguns telemóveis o ficheiro da galeria deixa de poder ser lido depois.
+      const data = await file.arrayBuffer();
+      const copy = new File([data], file.name || "musica.mp3", { type: file.type || "audio/mpeg" });
+      setTrack({ title: file.name.replace(/\.[^.]+$/, "").slice(0, 40), artist: "A minha música", own: true, file: copy });
+    } catch {
+      setMusicErr("Não consegui ler o ficheiro. Tenta o outro botão.");
+    }
   };
   const ownBtn = {
     display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 14px", borderRadius: 10, cursor: "pointer",
@@ -879,7 +893,7 @@ function StepMusic({ mood, setMood, track, setTrack }) {
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Som</h2>
-      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a energia do conteúdo e depois a faixa.</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a música do teu telemóvel (opcional).</p>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
         <input ref={galleryRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
@@ -893,47 +907,10 @@ function StepMusic({ mood, setMood, track, setTrack }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-        {MOODS.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => { setMood(m.id); setTrack(null); }}
-            style={{
-              padding: "8px 16px", borderRadius: 20, fontSize: 13,
-              border: mood === m.id ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.14)",
-              background: mood === m.id ? "rgba(255,59,92,0.1)" : "#17111D",
-              color: mood === m.id ? "#FFF8F5" : "#A99CAD", cursor: "pointer",
-            }}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {list.map((t, i) => {
-          const active = track?.title === t.title;
-          return (
-            <button
-              key={i} onClick={() => setTrack(t)}
-              style={{
-                display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 10,
-                border: active ? "1px solid #FF3B5C" : "1px solid rgba(255,255,255,0.1)",
-                background: active ? "rgba(255,59,92,0.08)" : "#17111D", cursor: "pointer", textAlign: "left",
-              }}
-            >
-              <div style={{ width: 34, height: 34, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: active ? "#FF3B5C" : "#241827" }}>
-                <Music2 size={15} color={active ? "#09070B" : "#A99CAD"} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{t.title} <span style={{ color: "#A99CAD", fontWeight: 400 }}>· {t.artist}</span></div>
-                <div style={{ fontSize: 12, color: "#A99CAD" }}>{t.mood} · {t.bpm} bpm</div>
-              </div>
-              {active && <Check size={16} color="#FF3B5C" />}
-            </button>
-          );
-        })}
-      </div>
+      {musicErr && <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 10 }}>{musicErr}</div>}
+      <p style={{ color: "#A99CAD", fontSize: 13 }}>
+        A música escolhida substitui o som original do vídeo e é juntada ao vídeo quando confirmas o agendamento. Se não escolheres música, o vídeo mantém o som original. Usa só música de que tenhas os direitos.
+      </p>
     </div>
   );
 }
