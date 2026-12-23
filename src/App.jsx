@@ -282,9 +282,7 @@ export default function App() {
   const mixKey = mediaFile && track?.file instanceof File && mediaType === "video"
     ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}|${mixTry}` : "";
   const edicaoOf = () => ({
-    brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
-    contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
-    saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
+    ...cloudinaryEdit(edit),
   });
   useEffect(() => {
     if (!mixKey) { setMix({ status: "idle" }); return undefined; }
@@ -331,9 +329,7 @@ export default function App() {
       const reuse = Boolean(prepared);
       const asset = reuse ? prepared.asset : await uploadToCloudinary(mediaFile);
       const edicao = {
-        brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
-        contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
-        saturacao: Math.max(-100, Math.min(100, Math.round(edit.saturation - 100))),
+            ...cloudinaryEdit(edit),
       };
       let url;
       if (reuse) {
@@ -959,6 +955,18 @@ function SyncedPreview({ videoSrc, audioSrc, filter, maxWidth }) {
       <audio ref={aRef} src={audioSrc} preload="auto" />
     </div>
   );
+}
+
+/* Converte os controlos de edição (100 = original, como no CSS) para o Cloudinary.
+   O e_brightness do Cloudinary soma luz e lava as cores muito mais depressa do que o filtro do ecrã,
+   por isso o brilho e o contraste são suavizados; a saturação mantém-se. */
+function cloudinaryEdit(edit) {
+  const clamp = (v) => Math.max(-100, Math.min(100, Math.round(v)));
+  return {
+    brilho: clamp((edit.brightness - 100) * 0.3),
+    contraste: clamp((edit.contrast - 100) * 0.6),
+    saturacao: clamp((edit.saturation - 100) * 0.9),
+  };
 }
 
 function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL, musicUrl, edit }) {
