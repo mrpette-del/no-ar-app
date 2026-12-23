@@ -1151,7 +1151,7 @@ function PhonePreview({ mediaURL, mixUrl, musicUrl, mediaType, caption, track, s
               mediaType === "image" ? (
                 <img src={mediaURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} />
               ) : (
-                musicUrl && !mixUrl ? (
+                musicUrl ? (
                   <SyncedPreview videoSrc={mediaURL} audioSrc={musicUrl} filter={filterString(edit)} />
                 ) : mixUrl ? (
                   <video key={mixUrl} src={mixUrl} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
