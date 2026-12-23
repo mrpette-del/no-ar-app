@@ -53,12 +53,27 @@ function buildSystemPrompt(profile, mediaType) {
 function extractJson(text) {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
+  if (start === -1) return null;
+  if (end > start) {
+    try {
+      return JSON.parse(text.slice(start, end + 1));
+    } catch {
+      /* continua: tenta recuperar a legenda */
+    }
   }
+  // Resposta cortada ou com JSON mal formado: recupera a legenda (e as hashtags, se existirem).
+  const grab = (key) => {
+    const m = text.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`));
+    if (!m) return "";
+    try {
+      return JSON.parse(`"${m[1]}"`);
+    } catch {
+      return m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"');
+    }
+  };
+  const legenda = grab("legenda");
+  if (!legenda.trim()) return null;
+  return { legenda, hashtags: grab("hashtags"), nicho: grab("nicho"), edicao: {} };
 }
 
 export default async (req) => {
@@ -120,7 +135,7 @@ export default async (req) => {
       },
       body: JSON.stringify({
         model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-        max_tokens: 900,
+        max_tokens: 2500,
         system: buildSystemPrompt(profile, mediaType),
         messages: [
           {
