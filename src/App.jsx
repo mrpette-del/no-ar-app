@@ -270,6 +270,14 @@ export default function App() {
   const [mix, setMix] = useState({ status: "idle" });
   const [mixTry, setMixTry] = useState(0);
   const fullReady = useRef(null);
+  const mixPromise = useRef(null);
+  const [musicUrl, setMusicUrl] = useState("");
+  useEffect(() => {
+    if (!(track?.file instanceof File)) { setMusicUrl(""); return undefined; }
+    const u = URL.createObjectURL(track.file);
+    setMusicUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [track]);
   const editJson = JSON.stringify([edit.brightness, edit.contrast, edit.saturation]);
   const mixKey = mediaFile && track?.file instanceof File && mediaType === "video"
     ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}|${mixTry}` : "";
@@ -282,7 +290,7 @@ export default function App() {
     if (!mixKey) { setMix({ status: "idle" }); return undefined; }
     let alive = true;
     setMix({ status: "working", key: mixKey });
-    (async () => {
+    mixPromise.current = (async () => {
       try {
         const [asset, up] = await Promise.all([uploadToCloudinary(mediaFile), uploadToCloudinary(track.file)]);
         const music = { publicId: up.publicId, volume: 70, keepOriginal: false };
@@ -293,17 +301,19 @@ export default function App() {
         fullReady.current = waitForAsset(fullUrl, "video", { intervalMs: 2000, timeoutMs: 900000 });
         fullReady.current.catch(() => {});
         if (alive) setMix({ status: "ready", key: mixKey, asset, url: previewUrl, fullUrl });
+        return { asset, fullUrl };
       } catch (e) {
         if (alive) setMix({ status: "error", key: mixKey, error: e.message || "Não foi possível juntar a música." });
+        throw e;
       }
     })();
+    mixPromise.current.catch(() => {});
     return () => { alive = false; };
   }, [mixKey]);
 
   const canNext = useMemo(() => {
     if (step === 1) return !!mediaURL;
     if (step === 3) return customCaption.trim().length > 0;
-    if (step === 4 && mixKey) return mix.status === "ready" && mix.key === mixKey;
     return true;
   }, [step, mediaFile, track, customCaption, mix, mixKey]);
 
@@ -317,8 +327,9 @@ export default function App() {
     setPublishError("");
     setPublishing(true);
     try {
-      const reuse = mix.status === "ready" && mix.key === mixKey && mixKey;
-      const asset = reuse ? mix.asset : await uploadToCloudinary(mediaFile);
+      const prepared = mixKey && mixPromise.current ? await mixPromise.current : null;
+      const reuse = Boolean(prepared);
+      const asset = reuse ? prepared.asset : await uploadToCloudinary(mediaFile);
       const edicao = {
         brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
         contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
@@ -326,7 +337,7 @@ export default function App() {
       };
       let url;
       if (reuse) {
-        url = mix.fullUrl;
+        url = prepared.fullUrl;
         await (fullReady.current || waitForAsset(url, "video", { timeoutMs: 900000 }));
       } else {
         let music = null;
@@ -485,7 +496,7 @@ export default function App() {
           {step === 3 && (
             <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} mediaFile={mediaFile} mediaType={mediaType} />
           )}
-          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} onRetry={() => setMixTry((n) => n + 1)} />}
+          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} onRetry={() => setMixTry((n) => n + 1)} mediaURL={mediaURL} musicUrl={musicUrl} edit={edit} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
           {step === 6 && (
             <StepReady
@@ -537,7 +548,7 @@ export default function App() {
         </div>
 
         <div style={{ gridArea: "preview", minWidth: 0 }}>
-          <PhonePreview mixUrl={mix.status === "ready" && mix.key === mixKey ? mix.url : ""} mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
+          <PhonePreview musicUrl={mixKey ? musicUrl : ""} mixUrl={mix.status === "ready" && mix.key === mixKey ? mix.url : ""} mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
         </div>
       </div>
       )}
@@ -925,7 +936,32 @@ function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) 
 }
 
 /* ---------------- STEP 4: MUSIC ---------------- */
-function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry }) {
+/* Pré-visualização instantânea: o vídeo do telemóvel (sem o som original) com a música a tocar em sincronia. */
+function SyncedPreview({ videoSrc, audioSrc, filter, maxWidth }) {
+  const vRef = useRef(null);
+  const aRef = useRef(null);
+  const sync = () => {
+    const v = vRef.current; const a = aRef.current;
+    if (!v || !a) return;
+    if (Math.abs(a.currentTime - v.currentTime) > 0.3) { try { a.currentTime = v.currentTime; } catch { /* ainda não carregou */ } }
+  };
+  return (
+    <div style={{ width: "100%", maxWidth: maxWidth || "none", height: "100%" }}>
+      <video
+        ref={vRef} src={videoSrc} controls muted playsInline preload="auto"
+        style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: maxWidth ? 12 : 0, background: "#000", filter }}
+        onPlay={() => { const a = aRef.current; if (a) { sync(); a.volume = 0.7; a.play().catch(() => {}); } }}
+        onPause={() => aRef.current?.pause()}
+        onSeeked={sync}
+        onTimeUpdate={sync}
+        onEnded={() => { const a = aRef.current; if (a) { a.pause(); a.currentTime = 0; } }}
+      />
+      <audio ref={aRef} src={audioSrc} preload="auto" />
+    </div>
+  );
+}
+
+function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL, musicUrl, edit }) {
   const galleryRef = useRef(null);
   const filesRef = useRef(null);
   const [musicErr, setMusicErr] = useState("");
@@ -968,19 +1004,22 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry }) {
           <button type="button" onClick={() => setTrack(null)} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Sem música</button>
         </div>
       )}
-      {mixKey && mix.key === mixKey && mix.status === "working" && (
-        <div style={{ color: "#A99CAD", fontSize: 14, marginBottom: 14 }}>A juntar a música ao vídeo… demora cerca de 1 minuto. Depois podes ouvir antes de continuar.</div>
-      )}
-      {mixKey && mix.key === mixKey && mix.status === "error" && (
+      {mixKey && musicUrl && (
         <div style={{ marginBottom: 14 }}>
-          <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 8 }}>{mix.error}</div>
-          <button type="button" onClick={onRetry} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Tentar outra vez</button>
-        </div>
-      )}
-      {mixKey && mix.key === mixKey && mix.status === "ready" && (
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ color: "#A99CAD", fontSize: 13, marginBottom: 8 }}>Ouve o resultado. Se estiver bem, carrega em Seguinte.</div>
-          <video key={mix.url} src={mix.url} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 260, borderRadius: 12, background: "#000" }} />
+          <div style={{ color: "#A99CAD", fontSize: 13, marginBottom: 8 }}>Ouve já: o vídeo com a música. Se estiver bem, carrega em Seguinte.</div>
+          <SyncedPreview videoSrc={mediaURL} audioSrc={musicUrl} filter={filterString(edit)} maxWidth={260} />
+          {mix.key === mixKey && mix.status === "working" && (
+            <div style={{ color: "#A99CAD", fontSize: 12, marginTop: 8 }}>A preparar o vídeo final em segundo plano… podes continuar.</div>
+          )}
+          {mix.key === mixKey && mix.status === "ready" && (
+            <div style={{ color: "#6FCF97", fontSize: 12, marginTop: 8 }}>Vídeo final pronto.</div>
+          )}
+          {mix.key === mixKey && mix.status === "error" && (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 8 }}>{mix.error}</div>
+              <button type="button" onClick={onRetry} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Tentar outra vez</button>
+            </div>
+          )}
         </div>
       )}
       {track?.own && mediaType !== "video" && (
@@ -988,7 +1027,7 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry }) {
       )}
       {musicErr && <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 10 }}>{musicErr}</div>}
       <p style={{ color: "#A99CAD", fontSize: 13 }}>
-        A música escolhida substitui o som original do vídeo. É juntada logo que a escolhes, para a ouvires antes de agendares. Se não escolheres música, o vídeo mantém o som original. Usa só música de que tenhas os direitos.
+        A música escolhida substitui o som original do vídeo. Ouves o resultado logo que a escolhes; o vídeo final prepara-se em segundo plano. Se não escolheres música, o vídeo mantém o som original. Usa só música de que tenhas os direitos.
       </p>
     </div>
   );
@@ -1085,7 +1124,7 @@ function Row({ icon: Icon, label, value }) {
 }
 
 /* ---------------- PHONE PREVIEW ---------------- */
-function PhonePreview({ mediaURL, mixUrl, mediaType, caption, track, schedule, platform, edit, step }) {
+function PhonePreview({ mediaURL, mixUrl, musicUrl, mediaType, caption, track, schedule, platform, edit, step }) {
   const [playing, setPlaying] = useState(false);
   const platformLabel = PLATFORMS.find((p) => p.id === platform)?.label;
   const ratio = ASPECTS.find((a) => a.id === edit.aspect)?.ratio || "4 / 5";
@@ -1112,7 +1151,9 @@ function PhonePreview({ mediaURL, mixUrl, mediaType, caption, track, schedule, p
               mediaType === "image" ? (
                 <img src={mediaURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} />
               ) : (
-                mixUrl ? (
+                musicUrl && !mixUrl ? (
+                  <SyncedPreview videoSrc={mediaURL} audioSrc={musicUrl} filter={filterString(edit)} />
+                ) : mixUrl ? (
                   <video key={mixUrl} src={mixUrl} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
                 ) : (
                 <>
