@@ -226,14 +226,14 @@ function effectParts(edicao) {
 }
 
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
-export function finalUrl(asset, edicao, music, musicVariant = 0, strip) {
+export function finalUrl(asset, edicao, music, musicVariant = 0, strip, preview = false) {
   const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset), musicVariant, strip) : [];
   if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio]);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
   // Nos vídeos o recorte automático por conteúdo (g_auto) é muito lento: corta-se pelo centro.
-  const crop = `ar_${out.aspect},c_fill,${resourceType === "video" ? "g_center" : "g_auto"},w_${out.width}`;
-  const quality = resourceType === "video" ? "q_auto,vc_h264,ac_aac" : "q_auto:good,f_jpg";
+  const crop = `ar_${out.aspect},c_fill,${resourceType === "video" ? "g_center" : "g_auto"},w_${preview && resourceType === "video" ? 540 : out.width}`;
+  const quality = resourceType === "video" ? (preview ? "q_auto:low,vc_h264,ac_aac" : "q_auto,vc_h264,ac_aac") : "q_auto:good,f_jpg";
   const chain = [crop, ...effectParts(edicao), ...audio, quality].join("/");
   return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${chain}/${publicId}.${out.ext}`;
 }

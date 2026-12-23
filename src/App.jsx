@@ -268,9 +268,11 @@ export default function App() {
 
   // Música no modo manual: o vídeo com a música é preparado já no passo Som, para ouvires antes de confirmar.
   const [mix, setMix] = useState({ status: "idle" });
+  const [mixTry, setMixTry] = useState(0);
+  const fullReady = useRef(null);
   const editJson = JSON.stringify([edit.brightness, edit.contrast, edit.saturation]);
   const mixKey = mediaFile && track?.file instanceof File && mediaType === "video"
-    ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}` : "";
+    ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}|${mixTry}` : "";
   const edicaoOf = () => ({
     brilho: Math.max(-100, Math.min(100, Math.round(edit.brightness - 100))),
     contraste: Math.max(-100, Math.min(100, Math.round(edit.contrast - 100))),
@@ -284,9 +286,13 @@ export default function App() {
       try {
         const [asset, up] = await Promise.all([uploadToCloudinary(mediaFile), uploadToCloudinary(track.file)]);
         const music = { publicId: up.publicId, volume: 70, keepOriginal: false };
-        const url = finalUrl(asset, edicaoOf(), music, 0);
-        await waitForAsset(url, "video", { intervalMs: 1000 });
-        if (alive) setMix({ status: "ready", key: mixKey, asset, url });
+        // Para ouvires depressa, a pré-visualização é uma versão leve; a versão final prepara-se em segundo plano.
+        const fullUrl = finalUrl(asset, edicaoOf(), music, 0);
+        const previewUrl = finalUrl(asset, edicaoOf(), music, 0, undefined, true);
+        await waitForAsset(previewUrl, "video", { intervalMs: 1000, timeoutMs: 300000 });
+        fullReady.current = waitForAsset(fullUrl, "video", { intervalMs: 2000, timeoutMs: 900000 });
+        fullReady.current.catch(() => {});
+        if (alive) setMix({ status: "ready", key: mixKey, asset, url: previewUrl, fullUrl });
       } catch (e) {
         if (alive) setMix({ status: "error", key: mixKey, error: e.message || "Não foi possível juntar a música." });
       }
@@ -320,7 +326,8 @@ export default function App() {
       };
       let url;
       if (reuse) {
-        url = mix.url;
+        url = mix.fullUrl;
+        await (fullReady.current || waitForAsset(url, "video", { timeoutMs: 900000 }));
       } else {
         let music = null;
         if (track?.file instanceof File && asset.resourceType === "video") {
@@ -478,7 +485,7 @@ export default function App() {
           {step === 3 && (
             <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} mediaFile={mediaFile} mediaType={mediaType} />
           )}
-          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} />}
+          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} onRetry={() => setMixTry((n) => n + 1)} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
           {step === 6 && (
             <StepReady
@@ -918,7 +925,7 @@ function StepCaption({ customCaption, setCustomCaption, mediaFile, mediaType }) 
 }
 
 /* ---------------- STEP 4: MUSIC ---------------- */
-function StepMusic({ track, setTrack, mix, mixKey, mediaType }) {
+function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry }) {
   const galleryRef = useRef(null);
   const filesRef = useRef(null);
   const [musicErr, setMusicErr] = useState("");
@@ -965,7 +972,10 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType }) {
         <div style={{ color: "#A99CAD", fontSize: 14, marginBottom: 14 }}>A juntar a música ao vídeo… demora cerca de 1 minuto. Depois podes ouvir antes de continuar.</div>
       )}
       {mixKey && mix.key === mixKey && mix.status === "error" && (
-        <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 14 }}>{mix.error}</div>
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 8 }}>{mix.error}</div>
+          <button type="button" onClick={onRetry} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Tentar outra vez</button>
+        </div>
       )}
       {mixKey && mix.key === mixKey && mix.status === "ready" && (
         <div style={{ marginBottom: 14 }}>
