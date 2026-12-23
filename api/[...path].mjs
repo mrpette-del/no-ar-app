@@ -24,8 +24,9 @@ export const config = { maxDuration: 60 };
 // Chamada de 5 em 5 minutos pelo GitHub Actions (.github/workflows/publicar.yml).
 // Só aceita o pedido com o segredo CRON_SECRET, para ninguém de fora a disparar.
 async function publishScheduled(request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  const auth = request.headers.get("authorization");
+  const secrets = [process.env.CRON_SECRET, process.env.CRON_SECRET_2].filter(Boolean);
+  if (!secrets.some((s) => auth === `Bearer ${s}`)) {
     return new Response("Não autorizado.", { status: 401 });
   }
   try {
