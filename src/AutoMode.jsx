@@ -1083,12 +1083,21 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
 
   return (
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: "flex", gap: 14, flexWrap: "wrap", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden" }}>
-      <div style={{ width: 150, minWidth: 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#09070B", borderRadius: 10, overflow: "hidden", position: "relative" }}>
-        {media && (isVideo && item.finalUrl
+      <div style={{ width: item.finalUrls?.length > 1 ? 200 : 150, minWidth: item.finalUrls?.length > 1 ? 200 : 150, aspectRatio: isVideo ? "9 / 16" : "4 / 5", background: "#09070B", borderRadius: 10, overflow: "hidden", position: "relative" }}>
+        {item.finalUrls?.length > 1 ? (
+          <div style={{ display: "flex", width: "100%", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" }}>
+            {item.finalUrls.map((u, i) => (
+              <img key={u} src={u} alt={`Foto ${i + 1}`} style={{ flex: "0 0 100%", width: "100%", height: "100%", objectFit: "cover", scrollSnapAlign: "start" }} />
+            ))}
+          </div>
+        ) : media && (isVideo && item.finalUrl
           ? <video key={media} src={media} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           : isVideo
             ? <video src={media} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover", opacity: busy ? 0.5 : 1 }} />
             : <img src={media} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: busy ? 0.5 : 1 }} />)}
+        {item.finalUrls?.length > 1 && (
+          <div style={{ position: "absolute", left: 8, bottom: 8, fontSize: 11, padding: "3px 8px", borderRadius: 999, background: "rgba(0,0,0,0.6)", color: "#fff", pointerEvents: "none" }}>Desliza · {item.finalUrls.length} fotos</div>
+        )}
         {busy && (
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Loader2 size={26} color={C.red} style={{ animation: "spin 1s linear infinite" }} />
