@@ -478,4 +478,12 @@ const expectSummary = (s, e) => assert.deepEqual(s, { ...{ started: 0, published
   assert.deepEqual(segs, [{ publicId: "no-ar/u/a", start: 2, dur: 4 }, { publicId: "no-ar/u/b", start: 1, dur: 5 }]);
   assert.deepEqual(cleanSegments([{ video: 1, inicio: 0, duracao: 5 }, { video: 2, inicio: 0, duracao: 5 }], vids, 8).map((s) => s.dur), [5, 4], "corta o último para caber no total");
   assert.deepEqual(cleanSegments("x", vids, 30), []);
+  // O vídeo 1 sozinho enche o total: o vídeo 2 tem de entrar na mesma.
+  const big = [{ publicId: "no-ar/u/a", duration: 40 }, { publicId: "no-ar/u/b", duration: 40 }];
+  const mix = cleanSegments([
+    { video: 1, inicio: 0, duracao: 8 }, { video: 1, inicio: 10, duracao: 8 }, { video: 1, inicio: 20, duracao: 8 },
+    { video: 1, inicio: 30, duracao: 8 }, { video: 2, inicio: 0, duracao: 8 },
+  ], big, 30);
+  assert.ok(mix.some((x) => x.publicId === "no-ar/u/b"), "o vídeo 2 aparece na montagem");
+  assert.ok(mix.reduce((n, x) => n + x.dur, 0) <= 31);
 }

@@ -26,26 +26,37 @@ function sampleTimes(duration, perVideo) {
 // Valida e corrige o que a IA devolveu: só excertos dentro de cada vídeo, com duração razoável
 // e com o total próximo do pedido.
 export function cleanSegments(raw, videos, target) {
-  const out = [];
-  let total = 0;
-  // A montagem segue a ordem em que os vídeos foram inseridos (e o tempo dentro de cada um).
-  const ordered = (Array.isArray(raw) ? raw : []).map((s, i) => ({ s, i }))
-    .sort((a, b) => (Number(a.s?.video) - Number(b.s?.video)) || (Number(a.s?.inicio) - Number(b.s?.inicio)) || (a.i - b.i))
-    .map((x) => x.s);
-  for (const s of ordered) {
-    const v = videos[Math.round(Number(s?.video)) - 1];
+  // 1) candidatos válidos, pela ordem que a IA escolheu
+  const cands = [];
+  for (const s of Array.isArray(raw) ? raw : []) {
+    const vi = Math.round(Number(s?.video)) - 1;
+    const v = videos[vi];
     if (!v) continue;
     const start = Math.max(0, Number(s.inicio));
     if (!Number.isFinite(start) || start >= v.duration - 0.5) continue;
-    let dur = Math.min(Number(s.duracao), MAX_SEG, v.duration - start);
+    const dur = Math.min(Number(s.duracao), MAX_SEG, v.duration - start);
     if (!Number.isFinite(dur) || dur < MIN_SEG) continue;
-    if (total + dur > target + 1) dur = target + 1 - total;
-    if (dur < MIN_SEG) break;
-    out.push({ publicId: v.publicId, start: Math.round(start * 10) / 10, dur: Math.round(dur * 10) / 10 });
-    total += dur;
-    if (out.length >= 14) break;
+    cands.push({ vi, v, start, dur });
   }
-  return out;
+  // 2) escolhe respeitando o total, mas reservando espaço para que TODOS os vídeos entrem
+  const pending = new Set(cands.map((c) => c.vi));
+  const chosen = [];
+  let total = 0;
+  for (const c of cands) {
+    if (chosen.length >= 14) break;
+    const represented = !pending.has(c.vi);
+    const reserve = MIN_SEG * (pending.size - (represented ? 0 : 1));
+    let dur = c.dur;
+    if (total + dur + reserve > target + 1) dur = target + 1 - total - reserve;
+    if (dur < MIN_SEG) continue;
+    chosen.push({ ...c, dur });
+    total += dur;
+    pending.delete(c.vi);
+  }
+  // 3) a montagem segue a ordem dos vídeos inseridos (e o tempo dentro de cada um)
+  return chosen
+    .sort((a, b) => a.vi - b.vi || a.start - b.start)
+    .map((c) => ({ publicId: c.v.publicId, start: Math.round(c.start * 10) / 10, dur: Math.round(c.dur * 10) / 10 }));
 }
 
 export default async (req) => {
