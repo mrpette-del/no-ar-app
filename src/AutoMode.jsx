@@ -454,26 +454,6 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
             />
           </div>
 
-          <div style={{ marginTop: 14, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}`, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Montagem com IA</div>
-              <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Escolhe 1 a 8 vídeos. A IA escolhe os melhores excertos e junta-os num só Reel.</div>
-            </div>
-            <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
-              <option value={15}>15 s</option>
-              <option value={30}>30 s</option>
-              <option value={45}>45 s</option>
-              <option value={60}>60 s</option>
-            </select>
-            <button type="button" style={primaryBtn} onClick={() => { setNotice(""); montageRef.current?.click(); }}>
-              <Sparkles size={15} /> Criar montagem
-            </button>
-            <input
-              ref={montageRef} type="file" multiple accept="video/*" style={{ display: "none" }}
-              onChange={(e) => { addMontage(e.target.files); e.target.value = ""; }}
-            />
-          </div>
-
           {items.length > 0 && (
             <>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginTop: 26 }}>
