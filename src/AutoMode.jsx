@@ -91,6 +91,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
   const inputRef = useRef(null);
   const montageRef = useRef(null);
+  const [choice, setChoice] = useState(null); // ficheiros à espera de "juntar ou separar"
   const [montageTarget, setMontageTarget] = useState(30);
   const accountRef = useRef(null);
   const pendingRef = useRef([]);
@@ -310,6 +311,13 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     }
   }, [finish, patch]);
 
+  // Com 2 ou mais vídeos pergunta-se se é para juntar num só Reel ou publicar separados.
+  const handleChosen = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.filter((f) => f.type.startsWith("video/")).length >= 2) setChoice(files);
+    else addFiles(files);
+  };
+
   const addMontage = (fileList) => {
     const acc = accountRef.current;
     if (!acc) return setNotice("Ainda a carregar a tua conta. Tenta daqui a um instante.");
@@ -385,6 +393,25 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           <button type="button" style={ghostBtn} onClick={refresh}><RefreshCw size={13} /> Tentar outra vez</button>
         </div>
       )}
+      {choice && (
+        <div style={{ marginBottom: 16, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}` }}>
+          <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Escolheste {choice.filter((f) => f.type.startsWith("video/")).length} vídeos</div>
+          <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Queres juntá-los num só Reel (a IA escolhe os melhores excertos) ou publicar cada um separado?</div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, alignItems: "center" }}>
+            <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
+              <option value={15}>15 s</option>
+              <option value={30}>30 s</option>
+              <option value={45}>45 s</option>
+              <option value={60}>60 s</option>
+            </select>
+            <button type="button" style={primaryBtn} onClick={() => { const f = choice; setChoice(null); addMontage(f.filter((x) => x.type.startsWith("video/"))); }}>
+              <Sparkles size={15} /> Juntar num só Reel
+            </button>
+            <button type="button" style={ghostBtn} onClick={() => { const f = choice; setChoice(null); addFiles(f); }}>Publicar separados</button>
+            <button type="button" style={ghostBtn} onClick={() => setChoice(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
       {notice && (
         <div style={{ marginBottom: 16, color: C.amber, fontSize: 13, display: "flex", gap: 8, alignItems: "center", background: "rgba(255,178,26,0.08)", border: "1px solid rgba(255,178,26,0.25)", borderRadius: 12, padding: "10px 14px" }}>
           <AlertTriangle size={15} /> {notice}
@@ -407,7 +434,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           <div
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
+            onDrop={(e) => { e.preventDefault(); setDragOver(false); handleChosen(e.dataTransfer.files); }}
             onClick={() => { setNotice(""); inputRef.current?.click(); }}
             style={{
               padding: "44px 20px", textAlign: "center", cursor: "pointer", borderRadius: 20,
@@ -423,7 +450,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
             <input
               ref={inputRef} type="file" multiple accept="image/*,video/*" style={{ display: "none" }}
               onClick={(e) => e.stopPropagation()}
-              onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
+              onChange={(e) => { handleChosen(e.target.files); e.target.value = ""; }}
             />
           </div>
 
