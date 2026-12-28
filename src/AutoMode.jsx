@@ -91,6 +91,9 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
   const inputRef = useRef(null);
   const montageRef = useRef(null);
+  const fotoRef = useRef(null);
+  const carrosselRef = useRef(null);
+  const reelRef = useRef(null);
   const [choice, setChoice] = useState(null); // ficheiros à espera de "juntar ou separar"
   const [montageTarget, setMontageTarget] = useState(30);
   const accountRef = useRef(null);
@@ -514,6 +517,30 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
               onClick={(e) => e.stopPropagation()}
               onChange={(e) => { handleChosen(e.target.files); e.target.value = ""; }}
             />
+          </div>
+
+          <div style={{ marginTop: 14, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}` }}>
+            <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Criar publicação</div>
+            <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Escolhe o tipo e depois os ficheiros.</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginTop: 12 }}>
+              <button type="button" style={primaryBtn} onClick={() => { setNotice(""); fotoRef.current?.click(); }}>Foto</button>
+              <button type="button" style={primaryBtn} onClick={() => { setNotice(""); carrosselRef.current?.click(); }}>Carrossel</button>
+              <button type="button" style={primaryBtn} onClick={() => { setNotice(""); reelRef.current?.click(); }}>Reel</button>
+              <button type="button" style={primaryBtn} onClick={() => { setNotice(""); montageRef.current?.click(); }}>Vídeo / montagem</button>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10, color: C.steel, fontSize: 12 }}>
+              <span>Foto: cada foto é uma publicação. Carrossel: 2 a 10 fotos num só post. Reel: cada vídeo é um Reel. Vídeo / montagem: a IA junta vários vídeos num só Reel com</span>
+              <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto", padding: "4px 8px" }} aria-label="Duração">
+                <option value={15}>15 s</option>
+                <option value={30}>30 s</option>
+                <option value={45}>45 s</option>
+                <option value={60}>60 s</option>
+              </select>
+            </div>
+            <input ref={fotoRef} type="file" multiple accept="image/*" style={{ display: "none" }} onChange={(e) => { addFiles(Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"))); e.target.value = ""; }} />
+            <input ref={carrosselRef} type="file" multiple accept="image/*" style={{ display: "none" }} onChange={(e) => { addCarousel(Array.from(e.target.files || [])); e.target.value = ""; }} />
+            <input ref={reelRef} type="file" multiple accept="video/*" style={{ display: "none" }} onChange={(e) => { addFiles(Array.from(e.target.files || []).filter((f) => f.type.startsWith("video/"))); e.target.value = ""; }} />
+            <input ref={montageRef} type="file" multiple accept="video/*" style={{ display: "none" }} onChange={(e) => { addMontage(e.target.files); e.target.value = ""; }} />
           </div>
 
           {items.length > 0 && (
