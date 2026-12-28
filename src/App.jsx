@@ -9,6 +9,8 @@ import {
   LayoutDashboard, CreditCard, Plus, LogOut, Wand2, LayoutTemplate
 } from "lucide-react";
 import AutoMode from "./AutoMode.jsx";
+import VideoEditor from "./VideoEditor.jsx";
+import { buildEditedAsset } from "./lib/videoEdit.js";
 import { callApi, uploadToCloudinary, finalUrl, waitForAsset } from "./lib/autopilot.js";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
 
@@ -267,6 +269,17 @@ export default function App() {
   };
 
   // Música no modo manual: o vídeo com a música é preparado já no passo Som, para ouvires antes de confirmar.
+  const [ve, setVe] = useState(null);          // edição de vídeo (vários vídeos, corte, sobreposição…)
+  const [veOpen, setVeOpen] = useState(false);
+  const uploads = useRef(new WeakMap());
+  const uploadOnce = (file) => {
+    if (!uploads.current.has(file)) {
+      const p = uploadToCloudinary(file);
+      p.catch(() => uploads.current.delete(file));
+      uploads.current.set(file, p);
+    }
+    return uploads.current.get(file);
+  };
   const [mix, setMix] = useState({ status: "idle" });
   const [mixTry, setMixTry] = useState(0);
   const fullReady = useRef(null);
@@ -278,9 +291,12 @@ export default function App() {
     setMusicUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [track]);
+  useEffect(() => { setVe(null); }, [mediaFile]);
+  const veKey = ve ? JSON.stringify([ve.clips.map((c) => [c.file.name, c.file.size, c.start, c.end, c.role]), ve.transition, ve.fadeIn, ve.fadeOut, ve.pip]) : "";
   const editJson = JSON.stringify([edit.brightness, edit.contrast, edit.saturation]);
-  const mixKey = mediaFile && track?.file instanceof File && mediaType === "video"
-    ? `${mediaFile.name}|${mediaFile.size}|${track.title}|${track.file.size}|${editJson}|${mixTry}` : "";
+  const hasMusic = track?.file instanceof File;
+  const mixKey = mediaFile && mediaType === "video" && (hasMusic || ve)
+    ? `${mediaFile.name}|${mediaFile.size}|${hasMusic ? `${track.title}|${track.file.size}` : "-"}|${editJson}|${veKey}|${mixTry}` : "";
   const edicaoOf = () => ({
     ...cloudinaryEdit(edit),
   });
@@ -290,8 +306,16 @@ export default function App() {
     setMix({ status: "working", key: mixKey });
     mixPromise.current = (async () => {
       try {
-        const [asset, up] = await Promise.all([uploadToCloudinary(mediaFile), uploadToCloudinary(track.file)]);
-        const music = { publicId: up.publicId, volume: 70, keepOriginal: false };
+        const musicUp = hasMusic ? uploadOnce(track.file) : Promise.resolve(null);
+        let asset;
+        if (ve) {
+          const ups = await Promise.all(ve.clips.map((c) => uploadOnce(c.file)));
+          asset = buildEditedAsset(ve, ups);
+        } else {
+          asset = await uploadOnce(mediaFile);
+        }
+        const up = await musicUp;
+        const music = up ? { publicId: up.publicId, volume: 70, keepOriginal: false } : null;
         // Para ouvires depressa, a pré-visualização é uma versão leve; a versão final prepara-se em segundo plano.
         const fullUrl = finalUrl(asset, edicaoOf(), music, 0);
         const previewUrl = finalUrl(asset, edicaoOf(), music, 0, undefined, true);
@@ -327,7 +351,7 @@ export default function App() {
     try {
       const prepared = mixKey && mixPromise.current ? await mixPromise.current : null;
       const reuse = Boolean(prepared);
-      const asset = reuse ? prepared.asset : await uploadToCloudinary(mediaFile);
+      const asset = reuse ? prepared.asset : await uploadOnce(mediaFile);
       const edicao = {
             ...cloudinaryEdit(edit),
       };
@@ -487,12 +511,15 @@ export default function App() {
             />
           )}
           {step === 2 && (
-            <StepEdit mediaURL={mediaURL} mediaType={mediaType} edit={edit} setEdit={setEdit} platform={platform} />
+            <StepEdit mediaURL={mediaURL} mediaType={mediaType} edit={edit} setEdit={setEdit} platform={platform} ve={ve} mix={mix} mixKey={mixKey} onEditVideo={() => setVeOpen(true)} />
+          )}
+          {step === 2 && veOpen && mediaFile && (
+            <VideoEditor mainFile={mediaFile} initial={ve} onClose={() => setVeOpen(false)} onSave={(v) => { setVe(v); setVeOpen(false); }} />
           )}
           {step === 3 && (
             <StepCaption customCaption={customCaption} setCustomCaption={setCustomCaption} mediaFile={mediaFile} mediaType={mediaType} />
           )}
-          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} onRetry={() => setMixTry((n) => n + 1)} mediaURL={mediaURL} musicUrl={musicUrl} edit={edit} />}
+          {step === 4 && <StepMusic track={track} setTrack={setTrack} mix={mix} mixKey={mixKey} mediaType={mediaType} onRetry={() => setMixTry((n) => n + 1)} mediaURL={mediaURL} musicUrl={ve ? "" : musicUrl} ve={ve} edit={edit} />}
           {step === 5 && <StepSchedule schedule={schedule} setSchedule={setSchedule} platform={platform} />}
           {step === 6 && (
             <StepReady
@@ -544,7 +571,7 @@ export default function App() {
         </div>
 
         <div style={{ gridArea: "preview", minWidth: 0 }}>
-          <PhonePreview musicUrl={mixKey ? musicUrl : ""} mixUrl={mix.status === "ready" && mix.key === mixKey ? mix.url : ""} mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
+          <PhonePreview musicUrl={mixKey && !ve ? musicUrl : ""} mixUrl={mix.status === "ready" && mix.key === mixKey ? mix.url : ""} mediaURL={mediaURL} mediaType={mediaType} caption={customCaption} track={track} schedule={schedule} platform={platform} edit={edit} step={step} />
         </div>
       </div>
       )}
@@ -706,7 +733,7 @@ function StepUpload({ dragOver, setDragOver, onDrop, fileInputRef, handleFile, m
 }
 
 /* ---------------- STEP 2: EDIT ---------------- */
-function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
+function StepEdit({ mediaURL, mediaType, edit, setEdit, platform, ve, mix, mixKey, onEditVideo }) {
   const recommendedAspect = PLATFORM_ASPECT[platform];
   const applyPreset = (preset) => {
     setEdit((e) => ({ ...e, brightness: preset.brightness, contrast: preset.contrast, saturation: preset.saturation, hue: preset.hue, sepia: preset.sepia, preset: preset.id }));
@@ -742,6 +769,26 @@ function StepEdit({ mediaURL, mediaType, edit, setEdit, platform }) {
           <video src={mediaURL} muted loop autoPlay playsInline style={{ width: "100%", height: "100%", objectFit: "cover", filter: filterString(edit), transform: `rotate(${edit.rotate}deg)` }} />
         )}
       </div>
+
+      {mediaType === "video" && (
+        <div style={{ marginBottom: 20 }}>
+          <button
+            type="button" onClick={onEditVideo} className="osw"
+            style={{ width: "100%", padding: "12px 14px", borderRadius: 12, fontSize: 15, textTransform: "uppercase", cursor: "pointer", border: "1px solid #FF3B5C", background: "rgba(255,59,92,0.12)", color: "#FFF8F5" }}
+          >
+            {ve ? `Editar vídeo (${ve.clips.length} ${ve.clips.length === 1 ? "vídeo" : "vídeos"})` : "Editar vídeo"}
+          </button>
+          <div style={{ color: "#A99CAD", fontSize: 12, marginTop: 6 }}>Junta vários vídeos, corta, põe um vídeo pequeno por cima, escolhe transições e entrada/saída suaves.</div>
+          {ve && mixKey && mix.key === mixKey && mix.status === "working" && <div style={{ color: "#A99CAD", fontSize: 13, marginTop: 10 }}>A preparar a pré-visualização do vídeo editado…</div>}
+          {ve && mixKey && mix.key === mixKey && mix.status === "error" && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{mix.error}</div>}
+          {ve && mixKey && mix.key === mixKey && mix.status === "ready" && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ color: "#6FCF97", fontSize: 13, marginBottom: 6 }}>Vídeo editado:</div>
+              <video key={mix.url} src={mix.url} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 240, borderRadius: 10, background: "#000" }} />
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ marginBottom: 20 }}>
         <span className="osw" style={{ fontSize: 13, textTransform: "uppercase", color: "#A99CAD" }}>Filtro</span>
@@ -969,7 +1016,7 @@ function cloudinaryEdit(edit) {
   };
 }
 
-function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL, musicUrl, edit }) {
+function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL, musicUrl, edit, ve }) {
   const galleryRef = useRef(null);
   const filesRef = useRef(null);
   const [musicErr, setMusicErr] = useState("");
@@ -1075,6 +1122,23 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL,
       {track?.own && (
         <div style={{ marginBottom: 14 }}>
           <button type="button" onClick={() => setTrack(null)} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Sem música</button>
+        </div>
+      )}
+      {mixKey && ve && (
+        <div style={{ marginBottom: 14 }}>
+          {mix.key === mixKey && mix.status === "working" && <div style={{ color: "#A99CAD", fontSize: 13 }}>A preparar o vídeo editado{track?.own ? " com a música" : ""}… podes esperar aqui para ouvir.</div>}
+          {mix.key === mixKey && mix.status === "ready" && (
+            <div>
+              <div style={{ color: "#6FCF97", fontSize: 13, marginBottom: 6 }}>Pré-visualização do vídeo editado{track?.own ? " com a música" : ""}:</div>
+              <video key={mix.url} src={mix.url} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 240, borderRadius: 10, background: "#000" }} />
+            </div>
+          )}
+          {mix.key === mixKey && mix.status === "error" && (
+            <div>
+              <div style={{ color: "#FF8A65", fontSize: 13, marginBottom: 8 }}>{mix.error}</div>
+              <button type="button" onClick={onRetry} style={{ ...ownBtn, padding: "8px 12px", fontSize: 13 }}>Tentar outra vez</button>
+            </div>
+          )}
         </div>
       )}
       {mixKey && musicUrl && (

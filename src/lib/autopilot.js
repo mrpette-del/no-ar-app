@@ -228,7 +228,7 @@ function effectParts(edicao) {
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
 export function finalUrl(asset, edicao, music, musicVariant = 0, strip, preview = false) {
   const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset), musicVariant, strip) : [];
-  if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio]);
+  if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio], preview);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];
   // Nos vídeos o recorte automático por conteúdo (g_auto) é muito lento: corta-se pelo centro.
