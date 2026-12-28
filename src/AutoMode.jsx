@@ -149,7 +149,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   /* ---------- pipeline de um ficheiro ---------- */
 
   // Passo 2 e 3: a IA vê a imagem, sugere a edição e a legenda; depois geramos o ficheiro final.
-  const analyzeAndEdit = useCallback(async (id, asset, templateId, music) => {
+  const analyzeAndEdit = useCallback(async (id, asset, templateId, music, assets) => {
     patch(id, { status: "analyzing", error: "" });
     const preview = analysisUrl(asset);
     await waitForAsset(preview, "image", { timeoutMs: 60000, intervalMs: 2000 });
@@ -160,8 +160,12 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
     patch(id, { status: "editing" });
     const url = finalUrl(asset, result.edicao, music);
+    // Carrossel: gera e espera cada foto final.
+    const carousel = assets?.length > 1 ? assets : null;
+    const finalUrls = carousel ? carousel.map((a) => finalUrl(a, result.edicao)) : null;
     try {
-      await waitForAsset(url, asset.resourceType);
+      if (finalUrls) await Promise.all(finalUrls.map((u) => waitForAsset(u, "image")));
+      else await waitForAsset(url, asset.resourceType);
     } catch (err) {
       if (asset.segments?.length && /\(40\d\)/.test(err.message)) {
         try {
@@ -175,6 +179,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     const fields = {
       status: "ready", finalUrl: url, legenda: result.legenda, hashtags: result.hashtags,
       nicho: result.nicho, edicao: result.edicao, asset,
+      ...(finalUrls ? { assets: carousel, finalUrls, finalUrl: finalUrls[0] } : {}),
     };
     patch(id, fields);
     refresh();
@@ -215,6 +220,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     try {
       await callApi("/api/enqueue", {
         nicho: item.nicho, tipo: item.kind, url: item.finalUrl,
+        ...(item.kind === "Carrossel" ? { urls: item.finalUrls } : {}),
         ...(item.templateId ? { templateId: item.templateId } : {}),
         legenda: item.legenda, hashtags: item.hashtags,
         ...(item.scheduleAt ? { publishAt: new Date(item.scheduleAt).toISOString() } : {}),
@@ -230,7 +236,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
   // Analisa e edita; se o interruptor "sem aprovação" estiver ligado, segue logo para a fila.
   const finish = useCallback(async (item, asset) => {
-    const fields = await analyzeAndEdit(item.id, asset);
+    const fields = await analyzeAndEdit(item.id, asset, undefined, undefined, item.assets);
     if (accountRef.current?.profile.autoApprove) await approve({ ...item, ...fields });
   }, [analyzeAndEdit, approve]);
 
@@ -311,10 +317,45 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     }
   }, [finish, patch]);
 
-  // Com 2 ou mais vídeos pergunta-se se é para juntar num só Reel ou publicar separados.
+  // Carrossel: várias fotos num só post.
+  const runCarousel = useCallback(async (item, files) => {
+    try {
+      const assets = [];
+      for (let i = 0; i < files.length; i++) {
+        assets.push(await uploadToCloudinary(files[i], (p) => patch(item.id, { progress: (i + p) / files.length })));
+      }
+      patch(item.id, { asset: assets[0], assets });
+      await finish({ ...item, assets }, assets[0]);
+    } catch (err) {
+      patch(item.id, { status: "error", error: err.message });
+    }
+  }, [finish, patch]);
+
+  const addCarousel = (files) => {
+    const acc = accountRef.current;
+    if (!acc) return setNotice("Ainda a carregar a tua conta. Tenta daqui a um instante.");
+    if (!acc.profile.business.nome) { onNavigate("definicoes"); return setNotice("Antes de começar, preenche o perfil do teu negócio."); }
+    if (!usableNetworks(acc).length) {
+      onNavigate("redes");
+      return setNotice("Antes de começar, liga pelo menos uma rede (Instagram, Facebook ou TikTok) e deixa-a ativa.");
+    }
+    const photos = files.filter((f) => f.type.startsWith("image/")).slice(0, 10);
+    if (photos.length < 2) return setNotice("Escolhe pelo menos 2 fotos para o carrossel.");
+    setNotice("");
+    const item = {
+      id: makeId(), name: `Carrossel (${photos.length} fotos)`, kind: "Carrossel",
+      localUrl: URL.createObjectURL(photos[0]), status: "uploading", progress: 0,
+    };
+    setItems((prev) => [item, ...prev]);
+    enqueueTask(() => runCarousel(item, photos));
+  };
+
+  // Com 2 ou mais vídeos (ou fotos) pergunta-se se é para juntar ou publicar separados.
   const handleChosen = (fileList) => {
     const files = Array.from(fileList || []);
-    if (files.filter((f) => f.type.startsWith("video/")).length >= 2) setChoice(files);
+    const nVideos = files.filter((f) => f.type.startsWith("video/")).length;
+    const nPhotos = files.filter((f) => f.type.startsWith("image/")).length;
+    if (nVideos >= 2 || nPhotos >= 2) setChoice(files);
     else addFiles(files);
   };
 
@@ -344,7 +385,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
 
   const newCaption = (item, templateId) => {
     if (!item.asset) return;
-    enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId, item.music).catch((e) => patch(item.id, { status: "ready", error: e.message })));
+    enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId, item.music, item.assets).catch((e) => patch(item.id, { status: "ready", error: e.message })));
   };
 
   const cancelPost = async (post) => {
@@ -393,25 +434,46 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           <button type="button" style={ghostBtn} onClick={refresh}><RefreshCw size={13} /> Tentar outra vez</button>
         </div>
       )}
-      {choice && (
-        <div style={{ marginBottom: 16, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}` }}>
-          <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>Escolheste {choice.filter((f) => f.type.startsWith("video/")).length} vídeos</div>
-          <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>Queres juntá-los num só Reel (a IA escolhe os melhores excertos) ou publicar cada um separado?</div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, alignItems: "center" }}>
-            <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
-              <option value={15}>15 s</option>
-              <option value={30}>30 s</option>
-              <option value={45}>45 s</option>
-              <option value={60}>60 s</option>
-            </select>
-            <button type="button" style={primaryBtn} onClick={() => { const f = choice; setChoice(null); addMontage(f.filter((x) => x.type.startsWith("video/"))); }}>
-              <Sparkles size={15} /> Juntar num só Reel
-            </button>
-            <button type="button" style={ghostBtn} onClick={() => { const f = choice; setChoice(null); addFiles(f); }}>Publicar separados</button>
-            <button type="button" style={ghostBtn} onClick={() => setChoice(null)}>Cancelar</button>
+      {choice && (() => {
+        const nVideos = choice.filter((f) => f.type.startsWith("video/")).length;
+        const nPhotos = choice.filter((f) => f.type.startsWith("image/")).length;
+        const done = (fn) => () => { const f = choice; setChoice(null); fn(f); };
+        return (
+          <div style={{ marginBottom: 16, padding: "16px 18px", borderRadius: 16, background: C.panel, border: `1px solid ${C.line}` }}>
+            <div className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>
+              Escolheste {[nPhotos ? `${nPhotos} fotos` : "", nVideos ? `${nVideos} vídeos` : ""].filter(Boolean).join(" e ")}
+            </div>
+            <div style={{ color: C.steel, fontSize: 13, marginTop: 4 }}>
+              {nPhotos >= 2 && nVideos < 2 ? "Queres juntá-las num só carrossel ou publicar cada uma separada?"
+                : nVideos >= 2 && nPhotos < 2 ? "Queres juntá-los num só Reel (a IA escolhe os melhores excertos) ou publicar cada um separado?"
+                : "Queres juntar as fotos num carrossel, os vídeos num Reel, ou publicar tudo separado?"}
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, alignItems: "center" }}>
+              {nPhotos >= 2 && (
+                <button type="button" style={primaryBtn} onClick={done((f) => addCarousel(f))}>
+                  <Sparkles size={15} /> Juntar num carrossel
+                </button>
+              )}
+              {nVideos >= 2 && (
+                <>
+                  <select value={montageTarget} onChange={(e) => setMontageTarget(Number(e.target.value))} style={{ ...inputStyle, width: "auto" }} aria-label="Duração">
+                    <option value={15}>15 s</option>
+                    <option value={30}>30 s</option>
+                    <option value={45}>45 s</option>
+                    <option value={60}>60 s</option>
+                  </select>
+                  <button type="button" style={primaryBtn} onClick={done((f) => addMontage(f.filter((x) => x.type.startsWith("video/"))))}>
+                    <Sparkles size={15} /> Juntar num só Reel
+                  </button>
+                </>
+              )}
+              <button type="button" style={ghostBtn} onClick={done((f) => addFiles(f))}>Publicar separados</button>
+              <button type="button" style={ghostBtn} onClick={() => setChoice(null)}>Cancelar</button>
+            </div>
+            {nPhotos > 10 && <div style={{ color: C.steel, fontSize: 12, marginTop: 8 }}>O carrossel usa as primeiras 10 fotos (limite do Instagram).</div>}
           </div>
-        </div>
-      )}
+        );
+      })()}
       {notice && (
         <div style={{ marginBottom: 16, color: C.amber, fontSize: 13, display: "flex", gap: 8, alignItems: "center", background: "rgba(255,178,26,0.08)", border: "1px solid rgba(255,178,26,0.25)", borderRadius: 12, padding: "10px 14px" }}>
           <AlertTriangle size={15} /> {notice}
@@ -1010,7 +1072,7 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
       <div style={{ flex: 1, minWidth: 220, maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {isVideo ? <VideoIcon size={14} color={C.steel} /> : <ImageIcon size={14} color={C.steel} />}
-          <span style={{ fontSize: 12, color: C.steel }}>{item.kind}{item.nicho ? ` · ${item.nicho}` : ""}</span>
+          <span style={{ fontSize: 12, color: C.steel }}>{item.kind}{item.assets?.length > 1 ? ` · ${item.assets.length} fotos` : ""}{item.nicho ? ` · ${item.nicho}` : ""}</span>
           <span style={{ marginLeft: "auto", fontSize: 12, color: statusColor, display: "flex", alignItems: "center", gap: 6 }}>
             {item.status === "ready" ? <Sparkles size={13} /> : null}
             {statusText}

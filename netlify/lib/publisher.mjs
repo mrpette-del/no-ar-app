@@ -49,7 +49,7 @@ async function stepInstagram(post, st, ctx, now) {
     if (st.state === "pending") {
       const containerId = await api.create();
       st = { state: "processing", containerId, startedAt: now };
-      if (post.tipo !== "Foto") return st; // os Reels demoram: fecha-se na próxima execução
+      if (post.tipo !== "Foto" && post.tipo !== "Carrossel") return st; // os Reels demoram: fecha-se na próxima execução
       await ctx.sleep(3000);
     }
     const status = await api.status(st.containerId);

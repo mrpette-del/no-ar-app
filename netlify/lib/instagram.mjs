@@ -1,6 +1,6 @@
 // Instagram com login unificado da Meta: o cliente entra com a conta do Instagram
 // (sem Página do Facebook). Token de utilizador de sistema, API em graph.facebook.com.
-import { graph, MetaError } from "./meta.mjs";
+import { graph, MetaError, createCarousel } from "./meta.mjs";
 
 export { MetaError as InstagramError };
 
@@ -27,6 +27,7 @@ export async function accounts(token) {
 const captionOf = (post) => [post.legenda, post.hashtags].filter(Boolean).join("\n\n");
 
 export async function createContainer(token, igId, post) {
+  if (post.tipo === "Carrossel") return createCarousel(`${igId}/media`, token, post);
   const isVideo = post.tipo === "Vídeo";
   const data = await graph(`${igId}/media`, {
     method: "POST",

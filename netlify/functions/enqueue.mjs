@@ -3,7 +3,7 @@ import { loadProfile, planInfo } from "../lib/account.mjs";
 import { select, insert, rpc } from "../lib/db.mjs";
 import { nextSlot } from "../lib/slots.mjs";
 
-const TIPOS = ["Foto", "Vídeo"];
+const TIPOS = ["Foto", "Vídeo", "Carrossel"];
 const MIN_LEAD_MS = 10 * 60 * 1000;
 
 // Põe um post aprovado na fila: a app atribui-lhe o próximo horário livre e o publicador
@@ -17,13 +17,20 @@ export default async (req) => {
   if (!body) return fail("Pedido inválido.");
 
   const tipo = String(body.tipo || "");
-  if (!TIPOS.includes(tipo)) return fail('O tipo tem de ser "Foto" ou "Vídeo".');
+  if (!TIPOS.includes(tipo)) return fail('O tipo tem de ser "Foto", "Vídeo" ou "Carrossel".');
 
   // Só se publica o que está na pasta Cloudinary do próprio utilizador.
-  const url = String(body.url || "");
   const cloud = process.env.CLOUDINARY_CLOUD_NAME || "";
-  const expectedExt = tipo === "Foto" ? ".jpg" : ".mp4";
-  if (!cloud || !url.startsWith(`https://res.cloudinary.com/${cloud}/`) || !url.includes(`/no-ar/${user.id}/`) || !url.endsWith(expectedExt)) {
+  const expectedExt = tipo === "Vídeo" ? ".mp4" : ".jpg";
+  const okUrl = (u) => typeof u === "string" && Boolean(cloud) && u.startsWith(`https://res.cloudinary.com/${cloud}/`) && u.includes(`/no-ar/${user.id}/`) && u.endsWith(expectedExt);
+  let urls = null;
+  let url = String(body.url || "");
+  if (tipo === "Carrossel") {
+    urls = Array.isArray(body.urls) ? body.urls.map(String) : [];
+    if (urls.length < 2 || urls.length > 10) return fail("Um carrossel precisa de 2 a 10 fotos.");
+    if (!urls.every(okUrl)) return fail("As fotos têm de ser da tua pasta do Cloudinary e terminar em .jpg.");
+    url = urls[0];
+  } else if (!okUrl(url)) {
     return fail(`O endereço tem de ser da tua pasta do Cloudinary e terminar em ${expectedExt}.`);
   }
 
@@ -82,7 +89,7 @@ export default async (req) => {
 
   try {
     const [row] = await insert("posts", {
-      user_id: user.id, tipo, nicho: cleanText(body.nicho, 60), url, legenda, hashtags,
+      user_id: user.id, tipo, nicho: cleanText(body.nicho, 60), url, ...(urls ? { urls } : {}), legenda, hashtags,
       publish_at: new Date(publishAt).toISOString(), networks,
     });
     return json({ ok: true, id: row.id, publishAt: row.publish_at, networks });

@@ -31,8 +31,25 @@ export async function graph(path, { method = "GET", params = {} } = {}) {
 
 const captionOf = (post) => [post.legenda, post.hashtags].filter(Boolean).join("\n\n");
 
+// Carrossel do Instagram: um contentor por foto e depois um contentor "pai" com todos.
+export async function createCarousel(mediaPath, token, post) {
+  const urls = (post.urls || []).slice(0, 10);
+  if (urls.length < 2) throw new MetaError("O carrossel precisa de pelo menos 2 fotos.", 0);
+  const children = [];
+  for (const u of urls) {
+    const c = await graph(mediaPath, { method: "POST", params: { image_url: u, is_carousel_item: "true", access_token: token } });
+    children.push(c.id);
+  }
+  const parent = await graph(mediaPath, {
+    method: "POST",
+    params: { media_type: "CAROUSEL", children: children.join(","), caption: captionOf(post), access_token: token },
+  });
+  return parent.id;
+}
+
 // 1.º passo: pede ao Instagram para ir buscar o ficheiro. Devolve o id do "contentor".
 export async function createContainer(account, token, post) {
+  if (post.tipo === "Carrossel") return createCarousel(`${account.ig_user_id}/media`, token, post);
   const isVideo = post.tipo === "Vídeo";
   const data = await graph(`${account.ig_user_id}/media`, {
     method: "POST",
@@ -59,6 +76,18 @@ export async function publishContainer(account, token, containerId) {
 
 // Publica também na página de Facebook. Uma falha aqui não anula a publicação no Instagram.
 export async function publishToFacebook(account, token, post) {
+  if (post.tipo === "Carrossel") {
+    // Várias fotos num só post: carrega cada uma sem publicar e depois junta-as.
+    const ids = [];
+    for (const u of (post.urls || []).slice(0, 10)) {
+      const ph = await graph(`${account.fb_page_id}/photos`, { method: "POST", params: { url: u, published: "false", access_token: token } });
+      ids.push(ph.id);
+    }
+    const params = { message: captionOf(post), access_token: token };
+    ids.forEach((id, i) => { params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
+    const feed = await graph(`${account.fb_page_id}/feed`, { method: "POST", params });
+    return feed.id;
+  }
   const isVideo = post.tipo === "Vídeo";
   const data = await graph(`${account.fb_page_id}/${isVideo ? "videos" : "photos"}`, {
     method: "POST",
