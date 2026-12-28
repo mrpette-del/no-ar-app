@@ -816,10 +816,25 @@ function MusicPicker({ item, onApply }) {
     audioRef.current.onended = () => setPlaying("");
     setPlaying(t.id);
   };
-  const choose = (t) => {
+  const [importing, setImporting] = useState("");
+  const choose = async (t) => {
     audioRef.current?.pause();
     setPlaying("");
-    onApply({ publicId: t.publicId, title: t.title, volume, keepOriginal });
+    let publicId = t.publicId;
+    if (!publicId && t.sourceUrl) {
+      // Música da biblioteca: copia-se para a pasta do utilizador no Cloudinary.
+      setImporting(t.id);
+      setMine((m) => ({ ...m, error: "" }));
+      try {
+        publicId = (await callApi("/api/music", { action: "import", url: t.sourceUrl })).publicId;
+      } catch (e) {
+        setState((st) => ({ ...st, error: e.message }));
+        setImporting("");
+        return;
+      }
+      setImporting("");
+    }
+    onApply({ publicId, title: t.title, volume, keepOriginal });
     setOpen(false);
   };
   const cur = mode === "ai" ? gen : mode === "mine" ? { loading: false, configured: true, tracks: [], error: "" } : state;
@@ -939,7 +954,7 @@ function MusicPicker({ item, onApply }) {
           {mode !== "mine" && cur.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{cur.error}</div>}
           {mode !== "mine" && !cur.loading && cur.configured === false && (
             <div style={{ color: C.steel, fontSize: 13 }}>
-              {mode === "ai" ? "A criação de música com IA fica disponível em breve." : "A biblioteca de músicas fica disponível em breve."}
+              {mode === "ai" ? "A criação de música com IA fica disponível em breve." : "A biblioteca não está disponível neste momento."}
             </div>
           )}
           {mode === "library" && !cur.loading && cur.configured && cur.tracks.length === 0 && (
@@ -951,9 +966,9 @@ function MusicPicker({ item, onApply }) {
                 <button type="button" onClick={() => preview(t)} style={chip(playing === t.id)}>{playing === t.id ? "Parar" : "Ouvir"}</button>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</div>
-                  <div style={{ fontSize: 12, color: C.steel }}>{[t.style, t.bpm ? `${t.bpm} BPM` : ""].filter(Boolean).join(" · ")}</div>
+                  <div style={{ fontSize: 12, color: C.steel }}>{[t.style, t.creator, t.bpm ? `${t.bpm} BPM` : ""].filter(Boolean).join(" · ")}</div>
                 </div>
-                <button type="button" onClick={() => choose(t)} style={{ ...chip(false), borderColor: C.red }}>Usar</button>
+                <button type="button" disabled={Boolean(importing)} onClick={() => choose(t)} style={{ ...chip(false), borderColor: C.red }}>{importing === t.id ? "A importar…" : "Importar"}</button>
               </div>
             ))}
           </div>
