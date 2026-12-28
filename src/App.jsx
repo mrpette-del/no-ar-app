@@ -1037,7 +1037,7 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL,
         <input ref={filesRef} type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" style={ownBtn} onClick={() => galleryRef.current?.click()}><Music2 size={15} /> Escolher música da galeria</button>
         <button type="button" style={ownBtn} onClick={() => filesRef.current?.click()}><Upload size={15} /> Carregar música de um diretório</button>
-        <button type="button" style={ownBtn} onClick={() => (lib.open ? setLib((l) => ({ ...l, open: false })) : libSearch())}><Music2 size={15} /> Biblioteca Openverse</button>
+        <button type="button" style={ownBtn} onClick={() => (lib.open ? setLib((l) => ({ ...l, open: false })) : libSearch())}><Music2 size={15} /> Biblioteca</button>
       </div>
       {lib.open && (
         <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)" }}>
