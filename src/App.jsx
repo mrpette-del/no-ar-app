@@ -986,6 +986,43 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL,
       setMusicErr("Não consegui ler o ficheiro. Tenta o outro botão.");
     }
   };
+  // Biblioteca Openverse (música livre de direitos): pesquisa, ouvir e usar.
+  const [lib, setLib] = useState({ open: false, q: "", loading: false, tracks: [], error: "", busy: "", playing: "" });
+  const libAudio = useRef(null);
+  useEffect(() => () => libAudio.current?.pause(), []);
+  const libSearch = async (q = lib.q) => {
+    setLib((l) => ({ ...l, open: true, loading: true, error: "" }));
+    try {
+      const d = await callApi("/api/music", { q });
+      setLib((l) => ({ ...l, loading: false, tracks: d.tracks || [], error: d.tracks?.length ? "" : "Não há músicas para esta pesquisa." }));
+    } catch (e) {
+      setLib((l) => ({ ...l, loading: false, tracks: [], error: e.message }));
+    }
+  };
+  const libPlay = (t) => {
+    libAudio.current?.pause();
+    if (lib.playing === t.id) { setLib((l) => ({ ...l, playing: "" })); return; }
+    libAudio.current = new Audio(t.previewUrl);
+    libAudio.current.play().catch(() => {});
+    libAudio.current.onended = () => setLib((l) => ({ ...l, playing: "" }));
+    setLib((l) => ({ ...l, playing: t.id }));
+  };
+  const libUse = async (t) => {
+    libAudio.current?.pause();
+    setMusicErr("");
+    setLib((l) => ({ ...l, busy: t.id, playing: "" }));
+    try {
+      const up = await callApi("/api/music", { action: "import", url: t.sourceUrl });
+      const r = await fetch(`https://res.cloudinary.com/${up.cloudName}/video/upload/${up.publicId}.mp3`);
+      if (!r.ok) throw new Error("Não consegui obter a música importada.");
+      const file = new File([await r.arrayBuffer()], `${t.title.slice(0, 40)}.mp3`, { type: "audio/mpeg" });
+      setTrack({ title: t.title.slice(0, 40), artist: t.creator || "Biblioteca", own: true, file });
+      setLib((l) => ({ ...l, busy: "", open: false }));
+    } catch (e) {
+      setMusicErr(e.message);
+      setLib((l) => ({ ...l, busy: "" }));
+    }
+  };
   const ownBtn = {
     display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 14px", borderRadius: 10, cursor: "pointer",
     border: "1px solid rgba(255,59,92,0.6)", background: "rgba(255,59,92,0.12)", color: "#FFF8F5", fontSize: 14,
@@ -993,14 +1030,42 @@ function StepMusic({ track, setTrack, mix, mixKey, mediaType, onRetry, mediaURL,
   return (
     <div>
       <h2 className="osw" style={{ fontSize: 26, textTransform: "uppercase", marginBottom: 4 }}>Som</h2>
-      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a música do teu telemóvel (opcional).</p>
+      <p style={{ color: "#A99CAD", fontSize: 14, marginBottom: 16 }}>Escolhe a música do teu telemóvel ou da biblioteca (opcional).</p>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
         <input ref={galleryRef} type="file" accept="audio/*" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={filesRef} type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" style={ownBtn} onClick={() => galleryRef.current?.click()}><Music2 size={15} /> Escolher música da galeria</button>
         <button type="button" style={ownBtn} onClick={() => filesRef.current?.click()}><Upload size={15} /> Carregar música de um diretório</button>
+        <button type="button" style={ownBtn} onClick={() => (lib.open ? setLib((l) => ({ ...l, open: false })) : libSearch())}><Music2 size={15} /> Biblioteca Openverse</button>
       </div>
+      {lib.open && (
+        <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)" }}>
+          <form onSubmit={(e) => { e.preventDefault(); libSearch(); }} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <input
+              type="text" value={lib.q} onChange={(e) => setLib((l) => ({ ...l, q: e.target.value }))}
+              placeholder="Pesquisar (ex.: calm, energetic, rock)"
+              style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)", background: "#0B0910", color: "#FFF8F5", fontSize: 14 }}
+            />
+            <button type="submit" style={{ ...ownBtn, padding: "8px 12px" }}>Pesquisar</button>
+          </form>
+          {lib.loading && <div style={{ color: "#A99CAD", fontSize: 13 }}>A carregar…</div>}
+          {!lib.loading && lib.error && <div style={{ color: "#FF8A65", fontSize: 13 }}>{lib.error}</div>}
+          <div style={{ display: "grid", gap: 8 }}>
+            {lib.tracks.map((t) => (
+              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.04)", borderRadius: 10, padding: "8px 10px" }}>
+                <button type="button" onClick={() => libPlay(t)} style={{ ...ownBtn, padding: "6px 10px", fontSize: 13 }}>{lib.playing === t.id ? "Parar" : "Ouvir"}</button>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</div>
+                  {t.creator && <div style={{ fontSize: 12, color: "#A99CAD", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.creator}</div>}
+                </div>
+                <button type="button" disabled={Boolean(lib.busy)} onClick={() => libUse(t)} style={{ ...ownBtn, padding: "6px 10px", fontSize: 13 }}>{lib.busy === t.id ? "A importar…" : "Usar"}</button>
+              </div>
+            ))}
+          </div>
+          <div style={{ color: "#A99CAD", fontSize: 11, marginTop: 8 }}>Música livre de direitos (CC0 / domínio público), via Openverse.</div>
+        </div>
+      )}
       {track?.own && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", marginBottom: 14, borderRadius: 10, border: "1px solid #FF3B5C", background: "rgba(255,59,92,0.08)", fontSize: 14 }}>
           <Check size={16} color="#FF3B5C" /> <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{track.title}</span>

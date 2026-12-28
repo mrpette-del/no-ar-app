@@ -48,7 +48,7 @@ async function importTrack(user, src) {
   const r = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, { method: "POST", body: form, signal: AbortSignal.timeout(50000) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.public_id) return fail(`Não foi possível importar esta música (${data?.error?.message || r.status}). Tenta outra.`, 502);
-  return json({ publicId: data.public_id });
+  return json({ publicId: data.public_id, cloudName });
 }
 
 export default async (req) => {
