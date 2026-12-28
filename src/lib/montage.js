@@ -24,19 +24,23 @@ export function montageUrl({ cloudName, segments, fx }, effects = [], preview = 
     return out;
   };
   const [first, ...rest] = segments;
-  const chain = [`so_${num(first.start)},du_${num(first.dur)}`, crop, ...fades(0)];
-  rest.forEach((s, k) => {
-    chain.push(`du_${num(s.dur)},so_${num(s.start)},fl_splice,l_video:${s.publicId.replace(/\//g, ":")}`, crop, ...fades(k + 1), "fl_layer_apply");
-  });
+  // O vídeo pequeno fica no primeiro excerto (o Cloudinary mantém uma sobreposição até ao fim do vídeo
+  // onde foi aplicada, por isso assim fica contido nesse excerto).
+  const pipParts = [];
   const p = fx?.pip;
   if (p?.publicId) {
     const size = { pequeno: 0.28, medio: 0.38, grande: 0.5 }[p.size] || 0.38;
-    chain.push(
+    const at = Math.max(0, Math.min(Number(p.at) || 0, Math.max(0, first.dur - 1)));
+    pipParts.push(
       `l_video:${p.publicId.replace(/\//g, ":")},so_${num(p.start)},du_${num(p.dur)}`,
       `c_scale,w_${size}`,
-      `fl_layer_apply,g_${CORNERS[p.corner] || "south_east"},x_0.04,y_0.04,so_${num(p.at || 0)}`,
+      `fl_layer_apply,g_${CORNERS[p.corner] || "south_east"},x_0.04,y_0.04,so_${num(at)}`,
     );
   }
+  const chain = [`so_${num(first.start)},du_${num(first.dur)}`, crop, ...pipParts, ...fades(0)];
+  rest.forEach((s, k) => {
+    chain.push(`du_${num(s.dur)},so_${num(s.start)},fl_splice,l_video:${s.publicId.replace(/\//g, ":")}`, crop, ...fades(k + 1), "fl_layer_apply");
+  });
   chain.push(...effects, preview ? "q_auto:low,vc_h264,ac_aac" : "q_auto,vc_h264,ac_aac");
   return `https://res.cloudinary.com/${cloudName}/video/upload/${chain.join("/")}/${first.publicId}.mp4`;
 }

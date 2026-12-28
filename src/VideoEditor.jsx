@@ -122,6 +122,7 @@ export default function VideoEditor({ mainFile, initial, onSave, onClose }) {
         {hasPip && (
           <div style={{ marginBottom: 18 }}>
             <span className="osw" style={label}>Sobreposição (vídeo pequeno por cima)</span>
+            <div style={{ fontSize: 12, color: STEEL, marginBottom: 8 }}>O vídeo pequeno aparece por cima do primeiro vídeo da sequência e desaparece quando esse vídeo acaba.</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
               {[["sup-esq", "Cima esq."], ["sup-dir", "Cima dir."], ["inf-esq", "Baixo esq."], ["inf-dir", "Baixo dir."]].map(([id, l]) => (
                 <button key={id} type="button" style={chip(corner === id)} onClick={() => setCorner(id)}>{l}</button>
