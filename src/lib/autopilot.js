@@ -1,5 +1,6 @@
 import { montageUrl } from "./montage.js";
 import { musicParts, assetSeconds } from "./music.js";
+import { slideshowUrl } from "./slideshow.js";
 import { formatDateTime } from "./i18n.js";
 // Lógica do Modo Automático: upload para o Cloudinary, edição aplicada ao ficheiro final
 // e chamadas às funções do servidor (autenticadas com a sessão do utilizador).
@@ -228,6 +229,7 @@ function effectParts(edicao) {
 // URL do ficheiro final, já recortado e com a edição aplicada. É este endereço que vai para a fila.
 export function finalUrl(asset, edicao, music, musicVariant = 0, strip, preview = false) {
   const audio = asset.resourceType === "video" ? musicParts(music, assetSeconds(asset), musicVariant, strip) : [];
+  if (asset.slides?.length) return slideshowUrl(asset, audio, preview);
   if (asset.segments?.length) return montageUrl(asset, [...effectParts(edicao), ...audio], preview);
   const { cloudName, publicId, resourceType } = asset;
   const out = OUTPUT[resourceType];

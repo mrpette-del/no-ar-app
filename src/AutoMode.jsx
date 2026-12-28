@@ -11,6 +11,7 @@ import {
   PROFILE_PRESETS, loadItems, saveItems, makeId, formatSlot, callApi,
   uploadToCloudinary, finalUrl, analysisUrl, waitForAsset,
 } from "./lib/autopilot.js";
+import { ensureBase, SLIDE_TRANSITIONS } from "./lib/slideshow.js";
 
 /* Modo Automático: o utilizador só carrega fotos e vídeos.
    A IA analisa, escolhe a edição e escreve a legenda; depois de aprovado (ou logo, se o
@@ -215,6 +216,28 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     patch(item.id, { status: "ready", error: `Não foi possível juntar a música ao vídeo.${reason} ${lastErr?.message || ""}`.trim() });
   }, [patch]);
 
+  // Carrossel -> Reel com as fotos em slideshow (transições + música).
+  const toReel = useCallback(async (item, cfg) => {
+    patch(item.id, { status: "editing", error: "" });
+    try {
+      const base = await ensureBase();
+      const asset = {
+        cloudName: base.cloudName, resourceType: "video", publicId: base.publicId,
+        slides: item.assets.map((a) => a.publicId), sec: cfg.sec, transition: cfg.transition,
+      };
+      const url = finalUrl(asset, null);
+      await waitForAsset(url, "video");
+      await new Promise((r) => setTimeout(r, 20000));
+      await waitForAsset(url, "video");
+      patch(item.id, {
+        status: "ready", kind: "Vídeo", asset, finalUrl: url, finalUrls: undefined, assets: undefined,
+        name: item.name.replace("Carrossel", "Reel"),
+      });
+    } catch (err) {
+      patch(item.id, { status: "ready", error: `Não foi possível criar o Reel com as fotos. ${err.message}` });
+    }
+  }, [patch]);
+
   // Impede que o mesmo post seja enviado duas vezes (duplo toque, "Aprovar todos" + auto-aprovação).
   const approve = useCallback(async (item) => {
     if (sendingRef.current.has(item.id)) return;
@@ -409,7 +432,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
         onChange={(fields) => patch(item.id, fields)}
         onApprove={() => approve(item)} onRemove={() => remove(item.id)}
         onRetry={() => retry(item)} onNewCaption={(tid) => newCaption(item, typeof tid === "string" ? tid : undefined)}
-        onApplyMusic={(music) => applyMusic(item, music)}
+        onApplyMusic={(music) => applyMusic(item, music)} onToReel={(cfg) => toReel(item, cfg)}
         templates={account?.profile?.business?.templates || []}
         activeTemplate={account?.profile?.business?.activeTemplate}
       />
@@ -1068,9 +1091,29 @@ function MusicPicker({ item, onApply }) {
   );
 }
 
+function ReelFromPhotos({ onCreate }) {
+  const [sec, setSec] = useState(3);
+  const [transition, setTransition] = useState("fade");
+  return (
+    <div style={{ marginTop: 12, padding: 10, borderRadius: 10, background: C.raised }}>
+      <div style={{ fontSize: 13, fontWeight: 600 }}>Queres um Reel com música?</div>
+      <div style={{ fontSize: 12, color: C.steel, marginTop: 2 }}>Transforma estas fotos num vídeo com transições e depois escolhes a música.</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        <select value={sec} onChange={(e) => setSec(Number(e.target.value))} style={{ ...inputStyle, width: "auto", padding: "4px 8px" }} aria-label="Segundos por foto">
+          <option value={2}>2 s por foto</option><option value={3}>3 s por foto</option><option value={4}>4 s por foto</option>
+        </select>
+        <select value={transition} onChange={(e) => setTransition(e.target.value)} style={{ ...inputStyle, width: "auto", padding: "4px 8px" }} aria-label="Transição">
+          {SLIDE_TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+        <button type="button" style={primaryBtn} onClick={() => onCreate({ sec, transition })}>Criar Reel com as fotos</button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- cartão de cada post em preparação ---------- */
 
-function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, onApplyMusic, templates = [], activeTemplate }) {
+function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, onApplyMusic, onToReel, templates = [], activeTemplate }) {
   const busy = BUSY.includes(item.status);
   const isVideo = item.kind === "Vídeo";
   const media = item.finalUrl || item.localUrl;
@@ -1150,6 +1193,10 @@ function ItemCard({ item, onChange, onApprove, onRemove, onRetry, onNewCaption, 
               style={{ ...inputStyle, opacity: item.status === "ready" ? 1 : 0.7 }}
             />
           </>
+        )}
+
+        {item.status === "ready" && item.kind === "Carrossel" && item.assets?.length > 1 && (
+          <ReelFromPhotos onCreate={onToReel} />
         )}
 
         {item.status === "ready" && isVideo && item.asset && (

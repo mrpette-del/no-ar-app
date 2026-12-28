@@ -30,6 +30,7 @@ export function musicParts(music, seconds, variant = 0, strip = !music?.keepOrig
 
 // Duração do vídeo final (montagem = soma dos excertos).
 export function assetSeconds(asset) {
+  if (asset?.slides?.length) return 0;
   if (asset?.segments?.length) return asset.segments.reduce((t, s) => t + s.dur, 0);
   return Number(asset?.duration) || 0;
 }
