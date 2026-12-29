@@ -414,6 +414,15 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
     enqueueTask(() => analyzeAndEdit(item.id, item.asset, templateId || item.templateId, item.music, item.assets).catch((e) => patch(item.id, { status: "ready", error: e.message })));
   };
 
+  const [openPost, setOpenPost] = useState(null);
+  const [startEdit, setStartEdit] = useState(false);
+  const showPost = (p, edit = false) => { setStartEdit(edit); setOpenPost(p); };
+  const savePost = async (post, edit) => {
+    await callApi("/api/queue", { id: post.id, edit });
+    setOpenPost(null);
+    refresh();
+  };
+
   const cancelPost = async (post) => {
     try {
       await callApi("/api/queue", { id: post.id });
@@ -511,6 +520,7 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
   return (
     <div className="nuar-auto" style={wrap}>
       {banner}
+      {openPost && <PostModal post={openPost} startEdit={startEdit} onClose={() => setOpenPost(null)} onSave={(edit) => savePost(openPost, edit)} />}
 
       {view === "painel" && (
         <Dashboard account={account} posts={posts} ready={ready} busy={items.filter((i) => BUSY.includes(i.status))} onNavigate={onNavigate} />
@@ -608,13 +618,13 @@ export default function AutoMode({ user, view = "painel", onNavigate = () => {},
           {upcoming.length > 0 && (
             <>
               <h2 className="osw" style={sectionTitle}>Agendadas · {upcoming.length}</h2>
-              <div style={cardGrid}>{upcoming.map((p) => <QueueCard key={p.id} post={p} onCancel={() => cancelPost(p)} />)}</div>
+              <div style={cardGrid}>{upcoming.map((p) => <QueueCard key={p.id} post={p} onOpen={() => showPost(p)} onEdit={() => showPost(p, true)} onCancel={() => cancelPost(p)} />)}</div>
             </>
           )}
           {history.length > 0 && (
             <>
               <h2 className="osw" style={{ ...sectionTitle, marginTop: 30 }}>Publicadas · {history.length}</h2>
-              <div style={cardGrid}>{history.map((p) => <QueueCard key={p.id} post={p} />)}</div>
+              <div style={cardGrid}>{history.map((p) => <QueueCard key={p.id} post={p} onOpen={() => showPost(p)} />)}</div>
             </>
           )}
         </>
@@ -762,16 +772,88 @@ function Dashboard({ account, posts, ready, busy, onNavigate }) {
       {recent.length > 0 && (
         <>
           <h2 className="osw" style={{ ...sectionTitle, marginTop: 28 }}>Últimas publicadas</h2>
-          <div style={cardGrid}>{recent.map((p) => <QueueCard key={p.id} post={p} />)}</div>
+          <div style={cardGrid}>{recent.map((p) => <QueueCard key={p.id} post={p} onOpen={() => showPost(p)} />)}</div>
         </>
       )}
     </>
   );
 }
 
+/* ---------- pré-visualização e edição de um post da agenda ---------- */
+
+const toLocalInput = (iso) => {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+function PostModal({ post, startEdit, onClose, onSave }) {
+  const canEdit = post.status === "queued";
+  const [edit, setEdit] = useState(canEdit && startEdit);
+  const [legenda, setLegenda] = useState(post.legenda || "");
+  const [hashtags, setHashtags] = useState(post.hashtags || "");
+  const [when, setWhen] = useState(toLocalInput(post.publish_at));
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  const isVideo = post.tipo === "Vídeo";
+  const photos = post.tipo === "Carrossel" && post.urls?.length ? post.urls : [post.url];
+  const save = async () => {
+    setSaving(true); setErr("");
+    try {
+      const body = { legenda, hashtags };
+      if (when && when !== toLocalInput(post.publish_at)) body.publishAt = new Date(when).toISOString();
+      await onSave(body);
+    } catch (e) { setErr(e.message); setSaving(false); }
+  };
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", overflowY: "auto", padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 16, width: "100%", maxWidth: 420, boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <span className="osw" style={{ fontSize: 15, textTransform: "uppercase" }}>{edit ? "Editar publicação" : "Pré-visualização"}</span>
+          <button type="button" aria-label="Fechar" onClick={onClose} style={{ marginLeft: "auto", background: "none", border: "none", color: C.text, cursor: "pointer" }}><XIcon size={20} /></button>
+        </div>
+        <div style={{ marginTop: 12, aspectRatio: isVideo ? "9 / 16" : "4 / 5", maxHeight: "60vh", margin: "12px auto 0", background: "#09070B", borderRadius: 12, overflow: "hidden", position: "relative" }}>
+          {isVideo
+            ? <video src={post.url} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            : (
+              <div style={{ display: "flex", width: "100%", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory" }}>
+                {photos.map((u) => <img key={u} src={u} alt="" style={{ flex: "0 0 100%", width: "100%", height: "100%", objectFit: "cover", scrollSnapAlign: "start" }} />)}
+              </div>
+            )}
+        </div>
+        {photos.length > 1 && !isVideo && <div style={{ fontSize: 12, color: C.steel, textAlign: "center", marginTop: 6 }}>Desliza · {photos.length} fotos</div>}
+        <div style={{ fontSize: 12, color: C.amber, marginTop: 10 }}>
+          {post.status === "queued" ? `Sai ${formatSlot(post.publish_at)}` : post.status === "published" ? "Publicado" : post.status === "failed" ? "Não foi publicado" : "A publicar agora"}
+        </div>
+        {edit ? (
+          <>
+            <label style={labelStyle}>Legenda</label>
+            <textarea value={legenda} onChange={(e) => setLegenda(e.target.value)} rows={7} style={{ ...inputStyle, boxSizing: "border-box", resize: "vertical" }} />
+            <label style={labelStyle}>Hashtags</label>
+            <input type="text" value={hashtags} onChange={(e) => setHashtags(e.target.value)} style={{ ...inputStyle, boxSizing: "border-box" }} />
+            <label style={labelStyle}>Publicar em</label>
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ ...inputStyle, boxSizing: "border-box" }} />
+            {err && <div style={{ color: "#FF8A65", fontSize: 13, marginTop: 10 }}>{err}</div>}
+            <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+              <button type="button" style={primaryBtn} disabled={saving} onClick={save}>{saving ? "A guardar…" : "Guardar"}</button>
+              <button type="button" style={ghostBtn} onClick={() => setEdit(false)}>Voltar</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ whiteSpace: "pre-wrap", fontSize: 14, marginTop: 8, color: C.text }}>{post.legenda}</div>
+            {post.hashtags && <div style={{ fontSize: 13, marginTop: 8, color: C.steel, wordBreak: "break-word" }}>{post.hashtags}</div>}
+            {canEdit && <button type="button" style={{ ...ghostBtn, marginTop: 14 }} onClick={() => setEdit(true)}><Settings size={14} /> Editar</button>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- post já na fila / publicado ---------- */
 
-function QueueCard({ post, onCancel }) {
+function QueueCard({ post, onCancel, onOpen, onEdit }) {
   const isVideo = post.tipo === "Vídeo";
   const label = {
     queued: `Sai ${formatSlot(post.publish_at)}`,
@@ -781,10 +863,10 @@ function QueueCard({ post, onCancel }) {
   }[post.status];
   const color = post.status === "published" ? C.green : post.status === "failed" ? "#FF8A65" : C.amber;
   return (
-    <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 14, display: "flex", gap: 14 }}>
+    <div onClick={onOpen} style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 18, padding: 14, display: "flex", gap: 14, cursor: onOpen ? "pointer" : "default" }}>
       <div style={{ width: 76, height: isVideo ? 112 : 96, background: "#09070B", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
         {isVideo
-          ? <video src={post.url} controls playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ? <video src={post.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} />
           : <img src={post.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -806,7 +888,10 @@ function QueueCard({ post, onCancel }) {
         )}
         {post.error && <div style={{ color: "#FF8A65", fontSize: 12, marginTop: 6 }}>{post.error}</div>}
         {onCancel && post.status === "queued" && (
-          <button type="button" style={{ ...ghostBtn, marginTop: 10 }} onClick={onCancel}><Trash2 size={14} /> Cancelar</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <button type="button" style={ghostBtn} onClick={(e) => { e.stopPropagation(); onCancel(); }}><Trash2 size={14} /> Cancelar</button>
+            {onEdit && <button type="button" style={ghostBtn} onClick={(e) => { e.stopPropagation(); onEdit(); }}><Settings size={14} /> Editar</button>}
+          </div>
         )}
       </div>
     </div>
